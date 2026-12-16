@@ -1,0 +1,2575 @@
+<!DOCTYPE html>
+<html lang="vi" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SnapStudy - Kho Ảnh Bài Giảng Google Drive</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* Custom sleek scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+
+    @keyframes slideInUp {
+      from { transform: translateY(14px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter { animation: slideInUp 0.22s ease-out forwards; }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spin-anim { animation: spin 1s linear infinite; }
+
+    /* Print / Export PDF Styles */
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .no-print { display: none !important; }
+      #print-area { display: block !important; }
+      .print-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 20px;
+      }
+      .print-card img {
+        max-height: 440px;
+        width: auto;
+        max-width: 100%;
+        object-fit: contain;
+        border-radius: 8px;
+        margin: 10px auto;
+        display: block;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
+
+  <!-- ================= DRIVE CONNECTION MODAL (HIỆN KHI MỞ TRANG) ================= -->
+  <div id="drive-config-modal" class="no-print fixed inset-0 z-[60] hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="hard-drive" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="font-bold text-base text-slate-900 dark:text-slate-100">Kết nối Google Drive</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Nhập link để tự động lưu & đồng bộ ảnh bài giảng</p>
+          </div>
+        </div>
+        <button id="drive-modal-close-btn" onclick="closeDriveConfigModal()" class="hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+            1. Link thư mục Google Drive (hoặc ID thư mục)
+          </label>
+          <input
+            type="text"
+            id="input-drive-folder"
+            placeholder="https://drive.google.com/drive/folders/1AbC..."
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none"
+          />
+          <p class="text-[11px] text-slate-400 mt-1">Ảnh sẽ tự động chia vào các thư mục con theo Môn học và Bài học.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+            2. Link Web App Google Apps Script
+          </label>
+          <input
+            type="text"
+            id="input-gas-url"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none"
+            onkeydown="if(event.key==='Enter') connectGoogleDrive()"
+          />
+        </div>
+
+        <div id="drive-config-error" class="hidden text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl px-3.5 py-2.5"></div>
+
+        <!-- Collapsible Guide & Apps Script Code Section -->
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 overflow-hidden">
+          <button
+            type="button"
+            onclick="toggleDriveGuide()"
+            class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition-colors"
+          >
+            <span class="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+              <i data-lucide="book-open-check" class="w-4 h-4"></i>
+              Hướng dẫn kết nối Drive & Mã nguồn Apps Script (Code.gs)
+            </span>
+            <i data-lucide="chevron-down" id="drive-guide-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200"></i>
+          </button>
+
+          <div id="drive-guide-content" class="hidden px-4 pb-4 pt-1 border-t border-slate-200/80 dark:border-slate-800 space-y-3.5">
+            <ol class="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed list-decimal list-inside">
+              <li>
+                <strong>Tạo thư mục Drive:</strong> Mở Google Drive, tạo một thư mục mới (VD: <code class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">SnapStudy</code>) rồi sao chép link thư mục dán vào <strong>ô số 1</strong> ở trên.
+              </li>
+              <li>
+                <strong>Tạo Apps Script:</strong> Truy cập
+                <a href="https://script.google.com" target="_blank" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">script.google.com</a>
+                → bấm <strong>Dự án mới</strong> → xóa toàn bộ code mặc định và dán mã <code class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">Code.gs</code> bên dưới vào rồi lưu lại.
+              </li>
+              <li>
+                <strong>Triển khai Web App:</strong> Bấm <strong>Triển khai (Deploy)</strong> → <strong>Tùy chọn triển khai mới</strong> → chọn loại <strong>Ứng dụng web (Web app)</strong> → <em>Thực thi dưới dạng:</em> <strong>Tôi (Me)</strong> → <em>Ai có quyền truy cập:</em> <strong>Bất kỳ ai (Anyone)</strong> → bấm <strong>Triển khai</strong> và cấp quyền truy cập Drive.
+              </li>
+              <li>
+                <strong>Kết nối:</strong> Sao chép <strong>URL ứng dụng web</strong> (kết thúc bằng <code class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">/exec</code>) dán vào <strong>ô số 2</strong> ở trên rồi bấm <strong>Kết nối & Tải dữ liệu</strong>.
+              </li>
+            </ol>
+
+            <!-- Code.gs Box -->
+            <div class="rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+              <div class="px-3.5 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                <span class="text-[11px] font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                  <i data-lucide="file-code-2" class="w-3.5 h-3.5 text-indigo-400"></i>
+                  Code.gs (Google Apps Script)
+                </span>
+                <button
+                  type="button"
+                  id="btn-copy-gas-code"
+                  onclick="copyGasCode()"
+                  class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
+                >
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Sao chép mã Code.gs</span>
+                </button>
+              </div>
+              <pre id="gas-code-block" class="p-3.5 text-[11px] leading-relaxed font-mono text-slate-200 overflow-x-auto max-h-60 overflow-y-auto select-all"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <button onclick="enterLocalDemoMode()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+            <i data-lucide="laptop" class="w-3.5 h-3.5"></i>
+            Dùng thử cục bộ (Chưa có link)
+          </button>
+          <button onclick="disconnectDrive()" id="btn-disconnect-drive" class="hidden px-3 py-2 rounded-xl text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors">
+            Xóa link
+          </button>
+        </div>
+        <button onclick="connectGoogleDrive()" id="btn-connect-drive" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors ml-auto">
+          <i data-lucide="cloud" class="w-4 h-4"></i>
+          <span>Kết nối & Tải dữ liệu</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Drag & Drop Overlay -->
+  <div id="drag-overlay" class="no-print fixed inset-0 z-50 hidden bg-indigo-600/20 dark:bg-indigo-900/40 backdrop-blur-sm border-4 border-dashed border-indigo-500 flex items-center justify-center pointer-events-none">
+    <div class="bg-white dark:bg-slate-900 px-8 py-6 rounded-2xl shadow-2xl text-center">
+      <i data-lucide="upload-cloud" class="w-14 h-14 text-indigo-600 dark:text-indigo-400 mx-auto mb-3"></i>
+      <p class="text-xl font-bold text-slate-800 dark:text-slate-100">Thả ảnh bài giảng vào đây</p>
+      <p id="drag-target-label" class="text-sm text-indigo-600 dark:text-indigo-400 font-medium mt-1">Ảnh sẽ được lưu ngay vào bài học hiện tại</p>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="no-print flex h-screen overflow-hidden">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-xs hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+    <!-- ================= LEFT SIDEBAR (2-LEVEL TREE) ================= -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-80 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+      <!-- Brand Header -->
+      <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="camera" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-base leading-tight tracking-tight">SnapStudy</h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Lưu trữ Google Drive</p>
+          </div>
+        </div>
+        <button onclick="toggleSidebar(false)" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Sidebar Tree Navigation -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-5">
+        <div>
+          <button onclick="selectView('all')" id="nav-all" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors">
+            <span class="flex items-center gap-2.5">
+              <i data-lucide="layout-grid" class="w-4 h-4"></i>
+              Tất cả ảnh
+            </span>
+            <span id="count-all" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">0</span>
+          </button>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between px-2 mb-2">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Môn học & Bài học</p>
+            <button onclick="openSubjectModal()" title="Thêm môn học mới" class="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-colors">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Thêm môn
+            </button>
+          </div>
+          <div id="subjects-tree" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer: Google Drive Status & Controls -->
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5 shrink-0 bg-slate-50/50 dark:bg-slate-900/50">
+        <div class="px-2 py-1.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between text-xs">
+          <span id="drive-status-text" class="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300 truncate">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+            Chưa kết nối
+          </span>
+          <a id="open-drive-folder-link" href="#" target="_blank" class="hidden text-indigo-600 dark:text-indigo-400 hover:underline font-semibold shrink-0 ml-2">Mở Drive</a>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="sidebar-drive-config-btn" onclick="openDriveConfigModal(true)" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+            <span id="sidebar-drive-config-label">Đổi link Drive</span>
+          </button>
+          <button onclick="handleManualSync()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+            <i data-lucide="refresh-cw" id="sidebar-sync-icon" class="w-3.5 h-3.5"></i>
+            Đồng bộ
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportDataJSON()" class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <i data-lucide="download" class="w-3 h-3"></i>
+            Xuất JSON
+          </button>
+          <label class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+            <i data-lucide="upload" class="w-3 h-3"></i>
+            Nhập JSON
+            <input type="file" id="import-json-input" accept="application/json" class="hidden" onchange="importDataJSON(event)" />
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ================= MAIN CONTENT AREA ================= -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+
+      <!-- Top Header Bar -->
+      <header class="h-16 px-4 lg:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3 flex-1 min-w-0">
+          <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              type="text"
+              id="search-input"
+              placeholder="Tìm tên bài học, tiêu đề, ghi chú..."
+              oninput="renderMainView()"
+              class="w-full pl-10 pr-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Connect Drive Button (shown in Local Demo Mode) -->
+          <button
+            id="header-connect-drive-btn"
+            onclick="openDriveConfigModal(true)"
+            class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
+            title="Kết nối Google Drive để đồng bộ ảnh lên mây"
+          >
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+            <span>Kết nối Drive</span>
+          </button>
+
+          <!-- Live Sync Badge -->
+          <button
+            type="button"
+            id="sync-badge"
+            onclick="openDriveConfigModal(true)"
+            title="Nhấn để cấu hình kết nối Google Drive"
+            class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:opacity-85 transition-opacity cursor-pointer"
+          >
+            <i data-lucide="cloud-check" class="w-3.5 h-3.5"></i>
+            <span id="sync-badge-text">Đã đồng bộ</span>
+          </button>
+
+          <button onclick="openLessonModal(getActiveSubjectIdForNewLesson())" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors" title="Tạo bài học mới">
+            <i data-lucide="folder-plus" class="w-4 h-4"></i>
+            <span class="hidden xl:inline">Thêm bài mới</span>
+          </button>
+
+          <label class="hidden md:flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none" title="Bật để mở popup nhập ghi chú nhanh mỗi khi dán ảnh bằng Ctrl+V">
+            <input type="checkbox" id="ask-note-toggle" class="rounded text-indigo-600 focus:ring-indigo-500" onchange="savePreferences()" />
+            <span>Hỏi ghi chú khi dán</span>
+          </label>
+
+          <button onclick="captureScreen()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">
+            <i data-lucide="monitor-dot" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Chụp màn hình</span>
+          </button>
+
+          <label class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors" title="Chọn ảnh từ máy tính">
+            <i data-lucide="image-plus" class="w-4 h-4"></i>
+            <span class="hidden 2xl:inline">Thêm ảnh</span>
+            <input type="file" id="file-upload-input" accept="image/*" multiple class="hidden" onchange="handleFileInput(event)" />
+          </label>
+
+          <button onclick="printCurrentView()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" title="In / Xuất PDF bài học đang xem">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+          </button>
+
+          <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors" title="Chuyển chế độ Sáng / Tối">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- ================= BREADCRUMB & QUICK PASTE TARGET BAR ================= -->
+      <div class="px-4 lg:px-6 py-3 bg-white/80 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800/80 space-y-3 shrink-0">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="breadcrumb-area" class="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100 truncate"></div>
+          </div>
+
+          <div id="quick-target-bar" class="hidden flex flex-wrap items-center gap-2 text-xs bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 px-3 py-1.5 rounded-xl">
+            <span class="font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+              Lưu nhanh vào:
+            </span>
+            <select id="quick-target-subject" onchange="onQuickTargetSubjectChange()" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-medium focus:outline-none focus:border-indigo-500"></select>
+            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400"></i>
+            <select id="quick-target-lesson" onchange="onQuickTargetLessonChange()" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-medium focus:outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <div id="lesson-paste-hint" class="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl">
+            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+            <span>Nhấn <kbd class="px-1.5 py-0.5 font-mono text-[11px] bg-white dark:bg-slate-900 rounded border border-slate-300 dark:border-slate-700">Ctrl+V</kbd> để lưu ngay vào bài này</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium">
+            <button onclick="setStatusFilter('all')" id="pill-all" class="px-3 py-1.5 rounded-lg transition-all">Tất cả</button>
+            <button onclick="setStatusFilter('uncopied')" id="pill-uncopied" class="px-3 py-1.5 rounded-lg transition-all">Chưa chép</button>
+            <button onclick="setStatusFilter('copied')" id="pill-copied" class="px-3 py-1.5 rounded-lg transition-all">Đã chép</button>
+          </div>
+
+          <div class="flex items-center gap-3 flex-1 max-w-xs justify-end">
+            <div class="flex-1 min-w-[100px]">
+              <div class="flex items-center justify-between text-[11px] font-medium mb-1">
+                <span class="text-slate-500 dark:text-slate-400">Tiến độ chép bài</span>
+                <span id="progress-text" class="text-indigo-600 dark:text-indigo-400 font-semibold">0/0 (0%)</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div id="progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <select id="sort-select" onchange="renderMainView()" class="text-xs font-medium px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-slate-700 dark:text-slate-200 focus:outline-none">
+              <option value="oldest">Thứ tự bài (#1 → cuối)</option>
+              <option value="newest">Mới chụp trước</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= GALLERY GRID ================= -->
+      <main class="flex-1 overflow-y-auto p-4 lg:p-6">
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden h-full flex flex-col items-center justify-center text-center max-w-md mx-auto py-12">
+          <div class="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-5">
+            <i data-lucide="image" class="w-10 h-10"></i>
+          </div>
+          <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">Chưa có ảnh nào ở đây</h3>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+            Chụp màn hình bài giảng rồi nhấn <strong>Ctrl+V</strong> ngay tại đây, kéo thả ảnh vào, hoặc bấm nút <strong>Chụp màn hình</strong> để lưu tự động!
+          </p>
+          <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button onclick="captureScreen()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">
+              <i data-lucide="monitor-dot" class="w-4 h-4"></i>
+              Chụp màn hình ngay
+            </button>
+            <label class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              Chọn ảnh từ máy
+              <input type="file" accept="image/*" multiple class="hidden" onchange="handleFileInput(event)" />
+            </label>
+          </div>
+        </div>
+
+        <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= LIGHTBOX MODAL ================= -->
+  <div id="lightbox-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-950/90 backdrop-blur-sm flex flex-col lg:flex-row">
+    <div class="flex-1 relative flex flex-col min-h-0">
+      <div class="h-14 px-4 flex items-center justify-between text-white bg-gradient-to-b from-black/60 to-transparent z-10">
+        <div class="flex items-center gap-2">
+          <span id="lb-order-badge" class="text-xs font-bold bg-indigo-600 px-2.5 py-1 rounded-lg">#1 / 1</span>
+          <span id="lb-time-badge" class="text-xs font-mono bg-white/15 px-2.5 py-1 rounded-lg">00:00:00</span>
+          <div class="flex items-center gap-1 ml-1">
+            <button onclick="moveLightboxOrder(-1)" class="p-1.5 rounded-lg bg-white/10 hover:bg-indigo-600 transition-colors" title="Đưa ảnh lên trước">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="moveLightboxOrder(1)" class="p-1.5 rounded-lg bg-white/10 hover:bg-indigo-600 transition-colors" title="Đẩy ảnh ra sau">
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="zoomImage(-0.25)" class="p-2 rounded-lg hover:bg-white/15 transition-colors" title="Thu nhỏ">
+            <i data-lucide="zoom-out" class="w-4 h-4"></i>
+          </button>
+          <span id="lb-zoom-label" class="text-xs font-mono w-12 text-center">100%</span>
+          <button onclick="zoomImage(0.25)" class="p-2 rounded-lg hover:bg-white/15 transition-colors" title="Phóng to">
+            <i data-lucide="zoom-in" class="w-4 h-4"></i>
+          </button>
+          <button onclick="resetZoom()" class="p-2 rounded-lg hover:bg-white/15 transition-colors" title="Đặt lại kích thước">
+            <i data-lucide="maximize-2" class="w-4 h-4"></i>
+          </button>
+          <button onclick="closeLightbox()" class="ml-2 p-2 rounded-lg bg-white/10 hover:bg-red-500/80 transition-colors" title="Đóng (ESC)">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-auto flex items-center justify-center p-4 relative select-none">
+        <button id="lb-prev-btn" onclick="navigateLightbox(-1)" class="absolute left-3 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-black/50 hover:bg-black/80 text-white transition-colors">
+          <i data-lucide="chevron-left" class="w-6 h-6"></i>
+        </button>
+        <img id="lb-image" src="" alt="Bài giảng" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform duration-150 origin-center" />
+        <button id="lb-next-btn" onclick="navigateLightbox(1)" class="absolute right-3 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-black/50 hover:bg-black/80 text-white transition-colors">
+          <i data-lucide="chevron-right" class="w-6 h-6"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full lg:w-96 bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 flex flex-col max-h-[48vh] lg:max-h-full shrink-0">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Chi tiết & Chỉnh sửa</h3>
+        <span id="lb-date" class="text-xs text-slate-500 dark:text-slate-400"></span>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+        <button id="lb-copied-btn" onclick="toggleLightboxCopied()" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold border transition-all"></button>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Tiêu đề ảnh</label>
+          <input type="text" id="lb-title" oninput="scheduleLightboxSave()" placeholder="VD: Công thức quan trọng..." class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none" />
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60 space-y-2.5">
+          <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="folder-symlink" class="w-3.5 h-3.5 text-indigo-500"></i>
+            Di chuyển sang Môn / Bài khác
+          </p>
+          <div>
+            <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Môn học</label>
+            <select id="lb-subject" onchange="onLightboxSubjectChange()" class="w-full px-3 py-1.5 text-sm rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Bài học</label>
+            <select id="lb-lesson" onchange="onLightboxLessonChange()" class="w-full px-3 py-1.5 text-sm rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:outline-none"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Ghi chú bài giảng</label>
+          <textarea id="lb-note" rows="5" oninput="scheduleLightboxSave()" placeholder="Ghi lại ý chính thầy cô giảng, bài tập về nhà..." class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none resize-none"></textarea>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
+        <button onclick="downloadLightboxImage()" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          Tải ảnh
+        </button>
+        <button onclick="quickDeleteImage(currentLightboxId)" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-700 text-white transition-colors">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          Xóa ảnh
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= QUICK NOTE MODAL ================= -->
+  <div id="quick-note-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-800">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-base">Lưu ảnh vừa dán</h3>
+        <button onclick="closeQuickNoteModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3.5">
+        <div class="bg-slate-100 dark:bg-slate-950 rounded-xl p-2 flex items-center justify-center max-h-44 overflow-hidden">
+          <img id="qn-preview" src="" alt="Preview" class="max-h-40 object-contain rounded-lg" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Môn học</label>
+            <select id="qn-subject" onchange="populateQuickNoteLessons()" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Bài học</label>
+            <select id="qn-lesson" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Ghi chú nhanh (Nhấn Enter để lưu)</label>
+          <input type="text" id="qn-note" placeholder="VD: Công thức đạo hàm cần nhớ..." class="w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" onkeydown="if(event.key==='Enter') saveQuickNoteImage()" />
+        </div>
+      </div>
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+        <button onclick="closeQuickNoteModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Hủy</button>
+        <button onclick="saveQuickNoteImage()" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white">Lưu ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SUBJECT MODAL ================= -->
+  <div id="subject-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200 dark:border-slate-800">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="subject-modal-title" class="font-bold text-base">Thêm môn học mới</h3>
+        <button onclick="closeSubjectModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Tên môn học</label>
+          <input type="text" id="subject-name-input" placeholder="VD: Địa lí, Tin học..." class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" onkeydown="if(event.key==='Enter') saveSubjectModal()" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">Màu sắc phân biệt</label>
+          <div id="color-picker-grid" class="flex flex-wrap gap-2.5"></div>
+        </div>
+      </div>
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+        <button onclick="closeSubjectModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Hủy</button>
+        <button onclick="saveSubjectModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white">Lưu lại</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LESSON MODAL ================= -->
+  <div id="lesson-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200 dark:border-slate-800">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="lesson-modal-title" class="font-bold text-base">Thêm bài học mới</h3>
+        <button onclick="closeLessonModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Thuộc môn học</label>
+          <select id="lesson-subject-select" class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Tên bài học</label>
+          <input type="text" id="lesson-name-input" placeholder="VD: Chương 1 - Bài 1, Đề ôn tập số 1..." class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" onkeydown="if(event.key==='Enter') saveLessonModal()" />
+        </div>
+      </div>
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+        <button onclick="closeLessonModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Hủy</button>
+        <button onclick="saveLessonModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white">Lưu bài học</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRMATION MODAL ================= -->
+  <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-sm p-5 border border-slate-200 dark:border-slate-800">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="font-bold text-base text-slate-900 dark:text-slate-100">Xác nhận</h3>
+          <p id="confirm-message" class="text-sm text-slate-500 dark:text-slate-400 mt-1"></p>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Hủy</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-700 text-white">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TOAST CONTAINER ================= -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ================= PRINT / PDF AREA ================= -->
+  <div id="print-area" class="hidden p-6">
+    <div class="border-b-2 border-slate-800 pb-3 mb-6 flex items-end justify-between">
+      <div>
+        <h1 id="print-title" class="text-2xl font-bold">Tài Liệu Ôn Tập - SnapStudy</h1>
+        <p id="print-subtitle" class="text-sm text-slate-600 mt-1"></p>
+      </div>
+      <p id="print-date" class="text-xs text-slate-500"></p>
+    </div>
+    <div id="print-items"></div>
+  </div>
+
+  <!-- ================= APPLICATION JAVASCRIPT ================= -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & APPLICATION STATE
+    // =========================================================================
+    const DEFAULT_SUBJECTS = [
+      { id: 'toan', name: 'Toán', color: '#3b82f6', icon: 'calculator' },
+      { id: 'vatli', name: 'Vật lí', color: '#8b5cf6', icon: 'atom' },
+      { id: 'hoahoc', name: 'Hóa học', color: '#10b981', icon: 'flask-conical' },
+      { id: 'sinhhoc', name: 'Sinh học', color: '#22c55e', icon: 'dna' },
+      { id: 'tienganh', name: 'Tiếng Anh', color: '#f59e0b', icon: 'languages' },
+      { id: 'nguvan', name: 'Ngữ văn', color: '#ec4899', icon: 'book-open' },
+      { id: 'lichsu', name: 'Lịch sử', color: '#ef4444', icon: 'landmark' },
+    ];
+
+    const SUBJECT_COLORS = [
+      '#3b82f6', '#6366f1', '#8b5cf6', '#ec4899', '#ef4444',
+      '#f97316', '#f59e0b', '#10b981', '#22c55e', '#06b6d4', '#64748b'
+    ];
+
+    const LS_GAS_URL = 'snapstudy_gas_url';
+    const LS_DRIVE_FOLDER_ID = 'snapstudy_drive_folder_id';
+    const LS_DRIVE_FOLDER_RAW = 'snapstudy_drive_folder_raw';
+    const LS_LOCAL_DEMO_DATA = 'snapstudy_local_demo_v2';
+
+    let gasUrl = '';
+    let driveFolderId = '';
+    let driveFolderName = '';
+    let isLocalDemoMode = false;
+    let syncQueue = Promise.resolve();
+
+    let subjects = [];
+    let lessons = [];
+    let screenshots = [];
+
+    let activeView = { type: 'all', id: null };
+    let statusFilter = 'all';
+    let expandedSubjects = new Set();
+
+    let quickTargetSubjectId = null;
+    let quickTargetLessonId = null;
+
+    let currentLightboxId = null;
+    let currentZoom = 1;
+    let lightboxSaveTimer = null;
+    let pendingPasteDataUrl = null;
+    let editingSubjectId = null;
+    let selectedSubjectColor = SUBJECT_COLORS[0];
+    let editingLessonId = null;
+    let pendingConfirmCallback = null;
+    let lastPastedId = null;
+    let lastDeletedItem = null;
+    const uploadedFileIdMap = new Map();
+    const deletedItemIds = new Set();
+
+    // =========================================================================
+    // 2. GOOGLE DRIVE API LAYER & LOCAL DEMO MODE
+    // =========================================================================
+    function extractFolderId(input) {
+      const str = (input || '').trim();
+      if (!str) return '';
+      const folderMatch = str.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+      if (folderMatch) return folderMatch[1];
+      const idMatch = str.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (idMatch) return idMatch[1];
+      return str;
+    }
+
+    function isAppReady() {
+      return isLocalDemoMode || Boolean(gasUrl && driveFolderId);
+    }
+
+    function setSyncState(state, text) {
+      const badge = document.getElementById('sync-badge');
+      const badgeText = document.getElementById('sync-badge-text');
+      const sidebarIcon = document.getElementById('sidebar-sync-icon');
+
+      if (!badge || !badgeText) return;
+      badge.classList.remove('hidden');
+      badgeText.textContent = text;
+
+      if (state === 'syncing') {
+        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300';
+        sidebarIcon?.classList.add('spin-anim');
+      } else if (state === 'error') {
+        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400';
+        sidebarIcon?.classList.remove('spin-anim');
+      } else if (state === 'local') {
+        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300';
+        sidebarIcon?.classList.remove('spin-anim');
+      } else {
+        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300';
+        sidebarIcon?.classList.remove('spin-anim');
+      }
+    }
+
+    function updateDriveSidebarStatus() {
+      const statusEl = document.getElementById('drive-status-text');
+      const openLink = document.getElementById('open-drive-folder-link');
+      const headerConnectBtn = document.getElementById('header-connect-drive-btn');
+      const sidebarConfigBtn = document.getElementById('sidebar-drive-config-btn');
+      const sidebarConfigLabel = document.getElementById('sidebar-drive-config-label');
+      if (!statusEl || !openLink) return;
+
+      if (isLocalDemoMode) {
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span><span class="truncate">Chế độ dùng thử cục bộ</span>`;
+        openLink.classList.add('hidden');
+        if (headerConnectBtn) {
+          headerConnectBtn.classList.remove('hidden');
+          headerConnectBtn.classList.add('flex');
+        }
+        if (sidebarConfigBtn && sidebarConfigLabel) {
+          sidebarConfigLabel.textContent = 'Kết nối Drive';
+          sidebarConfigBtn.className = 'flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 shadow-xs transition-colors';
+        }
+      } else if (gasUrl && driveFolderId) {
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span><span class="truncate" title="${escapeHtml(driveFolderName || 'Google Drive')}">${escapeHtml(driveFolderName || 'Đã kết nối Drive')}</span>`;
+        openLink.href = `https://drive.google.com/drive/folders/${driveFolderId}`;
+        openLink.classList.remove('hidden');
+        if (headerConnectBtn) {
+          headerConnectBtn.classList.add('hidden');
+          headerConnectBtn.classList.remove('flex');
+        }
+        if (sidebarConfigBtn && sidebarConfigLabel) {
+          sidebarConfigLabel.textContent = 'Đổi link Drive';
+          sidebarConfigBtn.className = 'flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors';
+        }
+      } else {
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span><span>Chưa kết nối Drive</span>`;
+        openLink.classList.add('hidden');
+        if (headerConnectBtn) {
+          headerConnectBtn.classList.remove('hidden');
+          headerConnectBtn.classList.add('flex');
+        }
+        if (sidebarConfigBtn && sidebarConfigLabel) {
+          sidebarConfigLabel.textContent = 'Kết nối Drive';
+          sidebarConfigBtn.className = 'flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 shadow-xs transition-colors';
+        }
+      }
+      lucide.createIcons();
+    }
+
+    // Mã nguồn Google Apps Script (Code.gs) nhúng sẵn trong phần hướng dẫn
+    const GAS_CODE_TEMPLATE = `function doGet(e) {
+  return ContentService.createTextOutput(
+    JSON.stringify({ ok: true, message: 'SnapStudy Drive API đang hoạt động!' })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    const body = JSON.parse(e.postData.contents || '{}');
+    const action = body.action;
+    const folderId = body.folderId;
+
+    if (!folderId) {
+      return jsonResponse({ ok: false, error: 'Thiếu ID thư mục Google Drive.' });
+    }
+
+    const rootFolder = DriveApp.getFolderById(folderId);
+
+    // 1. Tải toàn bộ dữ liệu từ Drive
+    if (action === 'load') {
+      const dbData = readDbFile(rootFolder);
+      return jsonResponse({ ok: true, data: dbData, folderName: rootFolder.getName() });
+    }
+
+    // 2. Tải ảnh mới lên Drive & cập nhật metadata
+    if (action === 'uploadImage') {
+      const { imageData, fileName, subjectName, lessonName, meta } = body;
+      const subFolder = getOrCreateSubFolder(rootFolder, sanitizeName(subjectName || 'Chung'));
+      const lesFolder = getOrCreateSubFolder(subFolder, sanitizeName(lessonName || 'Bai_hoc'));
+
+      const matches = imageData.match(/^data:([^;]+);base64,(.+)$/);
+      if (!matches) {
+        return jsonResponse({ ok: false, error: 'Định dạng ảnh Base64 không hợp lệ.' });
+      }
+      const mimeType = matches[1];
+      const bytes = Utilities.base64Decode(matches[2]);
+      const ext = mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : 'jpg';
+      const blob = Utilities.newBlob(bytes, mimeType, \`\${sanitizeName(fileName || 'slide')}.\${ext}\`);
+
+      const file = lesFolder.createFile(blob);
+    // 4. Xóa ảnh & thư mục trên Drive (chuyển vào Thùng rác Drive để có thể hoàn tác)
+    if (action === 'trashFiles') {
+      const fileIds = body.fileIds || [];
+      let trashedCount = 0;
+      fileIds.forEach(fid => {
+        if (!fid) return;
+        try {
+          DriveApp.getFileById(fid).setTrashed(true);
+          trashedCount++;
+        } catch (err) {}
+      });
+
+      // Xóa luôn thư mục Môn học hoặc Bài học tương ứng trên Drive nếu có yêu cầu
+      if (body.deleteFolder && body.deleteFolder.subjectName) {
+        try {
+          const subIt = rootFolder.getFoldersByName(sanitizeName(body.deleteFolder.subjectName));
+          while (subIt.hasNext()) {
+            const subFolder = subIt.next();
+            if (body.deleteFolder.lessonName) {
+              const lesIt = subFolder.getFoldersByName(sanitizeName(body.deleteFolder.lessonName));
+              while (lesIt.hasNext()) {
+                lesIt.next().setTrashed(true);
+                trashedCount++;
+              }
+            } else {
+              subFolder.setTrashed(true);
+              trashedCount++;
+            }
+          }
+        } catch (err) {}
+      }
+
+      if (body.meta) writeDbFile(rootFolder, body.meta);
+      return jsonResponse({ ok: true, trashedCount: trashedCount });
+    }
+
+    // 5. Khôi phục ảnh từ Thùng rác Drive (Hoàn tác)
+    if (action === 'restoreFile') {
+      if (body.fileId) {
+        try { DriveApp.getFileById(body.fileId).setTrashed(false); } catch (err) {}
+      }
+      if (body.meta) writeDbFile(rootFolder, body.meta);
+      return jsonResponse({ ok: true });
+    }
+
+    return jsonResponse({ ok: false, error: 'Action không hợp lệ: ' + action });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getOrCreateSubFolder(parent, name) {
+  const it = parent.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return parent.createFolder(name);
+}
+
+function readDbFile(rootFolder) {
+  const files = rootFolder.getFilesByName('snapstudy_db.json');
+  if (files.hasNext()) {
+    try { return JSON.parse(files.next().getBlob().getDataAsString('UTF-8')); } catch (e) { return null; }
+  }
+  return null;
+}
+
+function writeDbFile(rootFolder, data) {
+  const jsonStr = JSON.stringify(data);
+  const files = rootFolder.getFilesByName('snapstudy_db.json');
+  if (files.hasNext()) {
+    files.next().setContent(jsonStr);
+  } else {
+    rootFolder.createFile('snapstudy_db.json', jsonStr, MimeType.PLAIN_TEXT);
+  }
+}
+
+function sanitizeName(name) {
+  return String(name || 'untitled').replace(/[\\\\/:*?"<>|]/g, '_').trim().slice(0, 80);
+}
+
+function jsonResponse(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    function toggleDriveGuide() {
+      const content = document.getElementById('drive-guide-content');
+      const chevron = document.getElementById('drive-guide-chevron');
+      if (!content) return;
+      const isHidden = content.classList.toggle('hidden');
+      if (chevron) chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    }
+
+    function copyGasCode() {
+      const btn = document.getElementById('btn-copy-gas-code');
+      const textarea = document.createElement('textarea');
+      textarea.value = GAS_CODE_TEMPLATE;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        if (btn) {
+          btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i><span>Đã sao chép!</span>`;
+          lucide.createIcons();
+          setTimeout(() => {
+            btn.innerHTML = `<i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Sao chép mã Code.gs</span>`;
+            lucide.createIcons();
+          }, 2000);
+        }
+        showToast('Đã sao chép mã nguồn Code.gs vào bộ nhớ tạm!', 'success');
+      } catch (err) {
+        showToast('Không thể tự động sao chép, vui lòng bôi đen và nhấn Ctrl+C.', 'error');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    async function callDriveApi(payload) {
+      if (!gasUrl || !driveFolderId) {
+        throw new Error('Chưa cấu hình link Google Drive.');
+      }
+      const res = await fetch(gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ...payload, folderId: driveFolderId }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Lỗi từ Google Drive API');
+      return data;
+    }
+
+    function getCleanMetaPayload() {
+      return {
+        version: 2,
+        updatedAt: Date.now(),
+        subjects,
+        lessons,
+        screenshots: screenshots.map(s => ({
+          id: s.id,
+          driveFileId: s.driveFileId || '',
+          imageUrl: s.imageUrl || '',
+          title: s.title,
+          note: s.note,
+          subjectId: s.subjectId,
+          lessonId: s.lessonId,
+          copied: !!s.copied,
+          createdAt: s.createdAt,
+          order: s.order,
+          size: s.size || 0,
+        })),
+      };
+    }
+
+    function saveLocalDemoData() {
+      try {
+        localStorage.setItem(LS_LOCAL_DEMO_DATA, JSON.stringify({ subjects, lessons, screenshots }));
+      } catch (err) {
+        console.warn('Bộ nhớ cục bộ gần đầy:', err);
+      }
+    }
+
+    function loadLocalDemoData() {
+      try {
+        const raw = localStorage.getItem(LS_LOCAL_DEMO_DATA);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.subjects) && parsed.subjects.length > 0) {
+            subjects = parsed.subjects;
+            lessons = Array.isArray(parsed.lessons) ? parsed.lessons : [];
+            screenshots = Array.isArray(parsed.screenshots) ? parsed.screenshots : [];
+            return;
+          }
+        }
+      } catch (err) {}
+
+      subjects = [...DEFAULT_SUBJECTS];
+      lessons = [{
+        id: 'les_starter_' + Date.now(),
+        subjectId: subjects[0].id,
+        name: 'Bài 1: Bài giảng hôm nay',
+        createdAt: Date.now(),
+      }];
+      screenshots = [];
+      saveLocalDemoData();
+    }
+
+    function enqueueDriveSync(taskFn, label = 'Đang lưu Drive...') {
+      if (isLocalDemoMode) {
+        saveLocalDemoData();
+        setSyncState('local', 'Dùng thử cục bộ');
+        return Promise.resolve();
+      }
+      syncQueue = syncQueue.then(async () => {
+        setSyncState('syncing', label);
+        try {
+          await taskFn();
+          setSyncState('ok', 'Đã lưu Drive');
+        } catch (err) {
+          console.error('Drive Sync Error:', err);
+          setSyncState('error', 'Lỗi đồng bộ');
+          showToast('Lỗi đồng bộ Drive: ' + err.message, 'error');
+        }
+      });
+      return syncQueue;
+    }
+
+    function saveMetaToDrive() {
+      if (isLocalDemoMode) {
+        saveLocalDemoData();
+        setSyncState('local', 'Dùng thử cục bộ');
+        return Promise.resolve();
+      }
+      return enqueueDriveSync(async () => {
+        await callDriveApi({ action: 'saveMeta', meta: getCleanMetaPayload() });
+      }, 'Đang lưu...');
+    }
+
+    function handleManualSync() {
+      if (isLocalDemoMode) {
+        openDriveConfigModal(true);
+        showToast('Hãy dán link Google Drive để bật đồng bộ đám mây!', 'info');
+        return;
+      }
+      syncFromDrive(true).catch(err => {
+        setSyncState('error', 'Lỗi đồng bộ');
+        showToast('Không thể đồng bộ: ' + err.message, 'error');
+      });
+    }
+
+    // =========================================================================
+    // 3. DRIVE CONFIG MODAL (MỞ NGAY KHI VÀO TRANG)
+    // =========================================================================
+    function openDriveConfigModal(canClose = false) {
+      document.getElementById('input-drive-folder').value = localStorage.getItem(LS_DRIVE_FOLDER_RAW) || driveFolderId || '';
+      document.getElementById('input-gas-url').value = gasUrl || '';
+      document.getElementById('drive-config-error').classList.add('hidden');
+      document.getElementById('drive-modal-close-btn').classList.toggle('hidden', !canClose);
+      document.getElementById('btn-disconnect-drive').classList.toggle('hidden', !(gasUrl && driveFolderId));
+      document.getElementById('drive-config-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDriveConfigModal() {
+      document.getElementById('drive-config-modal').classList.add('hidden');
+    }
+
+    function enterLocalDemoMode() {
+      isLocalDemoMode = true;
+      loadLocalDemoData();
+      if (subjects.length > 0 && expandedSubjects.size === 0) {
+        expandedSubjects.add(subjects[0].id);
+        quickTargetSubjectId = subjects[0].id;
+      }
+      closeDriveConfigModal();
+      updateDriveSidebarStatus();
+      setSyncState('local', 'Dùng thử cục bộ');
+      syncQuickTargetSelectors();
+      renderSidebar();
+      renderMainView();
+      showToast('Đang dùng thử cục bộ. Bấm "Kết nối Drive" bất cứ lúc nào để lưu lên mây!', 'info');
+    }
+
+    async function connectGoogleDrive() {
+      const rawFolder = document.getElementById('input-drive-folder').value.trim();
+      const rawGas = document.getElementById('input-gas-url').value.trim();
+      const errBox = document.getElementById('drive-config-error');
+      const btn = document.getElementById('btn-connect-drive');
+
+      const parsedFolderId = extractFolderId(rawFolder);
+      if (!parsedFolderId) {
+        errBox.textContent = 'Vui lòng dán link thư mục Google Drive hợp lệ.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (!rawGas.startsWith('https://script.google.com/')) {
+        errBox.textContent = 'Link Apps Script phải bắt đầu bằng https://script.google.com/...';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 spin-anim"></i><span>Đang kết nối...</span>`;
+      lucide.createIcons();
+
+      gasUrl = rawGas;
+      driveFolderId = parsedFolderId;
+      isLocalDemoMode = false;
+
+      try {
+        const ok = await syncFromDrive(false);
+        if (ok) {
+          localStorage.setItem(LS_GAS_URL, gasUrl);
+          localStorage.setItem(LS_DRIVE_FOLDER_ID, driveFolderId);
+          localStorage.setItem(LS_DRIVE_FOLDER_RAW, rawFolder);
+          closeDriveConfigModal();
+          showToast(`Đã kết nối thư mục "${driveFolderName || 'Google Drive'}"!`, 'success');
+        }
+      } catch (err) {
+        errBox.textContent = 'Không thể kết nối: ' + err.message + '. Hãy kiểm tra lại quyền triển khai Web App (Anyone).';
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="cloud" class="w-4 h-4"></i><span>Kết nối & Tải dữ liệu</span>`;
+        lucide.createIcons();
+      }
+    }
+
+    function disconnectDrive() {
+      localStorage.removeItem(LS_GAS_URL);
+      localStorage.removeItem(LS_DRIVE_FOLDER_ID);
+      localStorage.removeItem(LS_DRIVE_FOLDER_RAW);
+      gasUrl = '';
+      driveFolderId = '';
+      driveFolderName = '';
+      isLocalDemoMode = false;
+      subjects = [];
+      lessons = [];
+      screenshots = [];
+      updateDriveSidebarStatus();
+      renderSidebar();
+      renderMainView();
+      openDriveConfigModal(false);
+      showToast('Đã xóa liên kết Google Drive.', 'info');
+    }
+
+    async function syncFromDrive(showNotify = false) {
+      if (!gasUrl || !driveFolderId) {
+        openDriveConfigModal(false);
+        return false;
+      }
+      setSyncState('syncing', 'Đang tải từ Drive...');
+      const res = await callDriveApi({ action: 'load' });
+      driveFolderName = res.folderName || 'Google Drive';
+
+      if (res.data && Array.isArray(res.data.subjects) && res.data.subjects.length > 0) {
+        subjects = res.data.subjects;
+        lessons = Array.isArray(res.data.lessons) ? res.data.lessons : [];
+        screenshots = Array.isArray(res.data.screenshots) ? res.data.screenshots : [];
+      } else {
+        subjects = [...DEFAULT_SUBJECTS];
+        lessons = [{
+          id: 'les_starter_' + Date.now(),
+          subjectId: subjects[0].id,
+          name: 'Bài 1: Bài giảng hôm nay',
+          createdAt: Date.now(),
+        }];
+        screenshots = [];
+        await callDriveApi({ action: 'saveMeta', meta: getCleanMetaPayload() });
+      }
+
+      if (subjects.length > 0 && expandedSubjects.size === 0) {
+        expandedSubjects.add(subjects[0].id);
+        quickTargetSubjectId = subjects[0].id;
+      }
+
+      updateDriveSidebarStatus();
+      syncQuickTargetSelectors();
+      renderSidebar();
+      renderMainView();
+      setSyncState('ok', 'Đã đồng bộ');
+      if (showNotify) showToast('Đã đồng bộ dữ liệu mới nhất từ Google Drive!', 'success');
+      return true;
+    }
+
+    // =========================================================================
+    // 4. INITIALIZATION
+    // =========================================================================
+    async function bootApp() {
+      loadPreferences();
+      setupGlobalListeners();
+
+      const codeEl = document.getElementById('gas-code-block');
+      if (codeEl) codeEl.textContent = GAS_CODE_TEMPLATE;
+
+      gasUrl = localStorage.getItem(LS_GAS_URL) || '';
+      driveFolderId = localStorage.getItem(LS_DRIVE_FOLDER_ID) || '';
+      updateDriveSidebarStatus();
+
+      if (!gasUrl || !driveFolderId) {
+        openDriveConfigModal(false);
+      } else {
+        try {
+          await syncFromDrive(false);
+        } catch (err) {
+          setSyncState('error', 'Mất kết nối');
+          openDriveConfigModal(true);
+          const errBox = document.getElementById('drive-config-error');
+          errBox.textContent = 'Không thể tải dữ liệu từ link đã lưu: ' + err.message;
+          errBox.classList.remove('hidden');
+        }
+      }
+      lucide.createIcons();
+    }
+
+    function loadPreferences() {
+      const theme = localStorage.getItem('snapstudy_theme') || 'light';
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+      const askNote = localStorage.getItem('snapstudy_ask_note') === 'true';
+      document.getElementById('ask-note-toggle').checked = askNote;
+    }
+
+    function savePreferences() {
+      const askNote = document.getElementById('ask-note-toggle').checked;
+      localStorage.setItem('snapstudy_ask_note', askNote ? 'true' : 'false');
+      showToast(askNote ? 'Đã bật: Hỏi ghi chú khi dán Ctrl+V' : 'Đã bật: Lưu tức thì khi dán Ctrl+V', 'info');
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('snapstudy_theme', isDark ? 'dark' : 'light');
+    }
+
+    function toggleSidebar(show) {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full', !show);
+      document.getElementById('sidebar-backdrop').classList.toggle('hidden', !show);
+    }
+
+    function getImageSrc(item) {
+      if (item.imageData) return item.imageData;
+      if (item.imageUrl) return item.imageUrl;
+      if (item.driveFileId) return `https://lh3.googleusercontent.com/d/${item.driveFileId}`;
+      return '';
+    }
+
+    // =========================================================================
+    // 5. SIDEBAR 2-LEVEL TREE (SUBJECTS -> LESSONS)
+    // =========================================================================
+    function selectView(type, id = null) {
+      activeView = { type, id };
+      if (type === 'subject' && id) {
+        expandedSubjects.add(id);
+        quickTargetSubjectId = id;
+        const subLessons = getLessonsBySubject(id);
+        quickTargetLessonId = subLessons.length > 0 ? subLessons[0].id : '__AUTO_TODAY__';
+      } else if (type === 'lesson' && id) {
+        const lesson = lessons.find(l => l.id === id);
+        if (lesson) {
+          expandedSubjects.add(lesson.subjectId);
+          quickTargetSubjectId = lesson.subjectId;
+          quickTargetLessonId = lesson.id;
+        }
+      }
+      syncQuickTargetSelectors();
+      renderSidebar();
+      renderMainView();
+      toggleSidebar(false);
+    }
+
+    function toggleAccordion(subjectId, event) {
+      event.stopPropagation();
+      if (expandedSubjects.has(subjectId)) expandedSubjects.delete(subjectId);
+      else expandedSubjects.add(subjectId);
+      renderSidebar();
+    }
+
+    function getLessonsBySubject(subjectId) {
+      return lessons
+        .filter(l => l.subjectId === subjectId)
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    }
+
+    function renderSidebar() {
+      document.getElementById('count-all').textContent = screenshots.length;
+
+      const navAll = document.getElementById('nav-all');
+      navAll.className = activeView.type === 'all'
+        ? 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 transition-colors'
+        : 'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors';
+
+      const tree = document.getElementById('subjects-tree');
+      tree.innerHTML = subjects.map(sub => {
+        const subLessons = getLessonsBySubject(sub.id);
+        const subImages = screenshots.filter(s => s.subjectId === sub.id);
+        const isExpanded = expandedSubjects.has(sub.id);
+        const isSubActive = activeView.type === 'subject' && activeView.id === sub.id;
+
+        const lessonsHtml = isExpanded ? `
+          <div class="ml-4 pl-2.5 mt-1 border-l-2 border-slate-200 dark:border-slate-800 space-y-1">
+            ${subLessons.map(les => {
+              const lesImgs = screenshots.filter(s => s.lessonId === les.id);
+              const lesCopied = lesImgs.filter(s => s.copied).length;
+              const isLesActive = activeView.type === 'lesson' && activeView.id === les.id;
+              const progressBadge = lesImgs.length > 0
+                ? `<span class="text-[11px] px-1.5 py-0.5 rounded-md font-semibold ${lesCopied === lesImgs.length ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}">${lesCopied}/${lesImgs.length}</span>`
+                : `<span class="text-[11px] text-slate-400">0</span>`;
+
+              return `
+                <div class="group/les flex items-center gap-1">
+                  <button onclick="selectView('lesson', '${les.id}')" class="flex-1 flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors min-w-0 ${isLesActive ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium'}">
+                    <span class="flex items-center gap-2 truncate">
+                      <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0 opacity-70"></i>
+                      <span class="truncate">${escapeHtml(les.name)}</span>
+                    </span>
+                    ${progressBadge}
+                  </button>
+                  <div class="opacity-0 group-hover/les:opacity-100 flex items-center shrink-0 transition-opacity">
+                    <button onclick="openLessonModal('${sub.id}', '${les.id}')" title="Đổi tên bài" class="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50">
+                      <i data-lucide="pencil" class="w-3 h-3"></i>
+                    </button>
+                    <button onclick="confirmDeleteLesson('${les.id}')" title="Xóa bài" class="p-1 rounded text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50">
+                      <i data-lucide="trash-2" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+
+            <button onclick="openLessonModal('${sub.id}')" class="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Thêm bài mới
+            </button>
+          </div>
+        ` : '';
+
+        return `
+          <div>
+            <div class="group/sub flex items-center gap-1">
+              <button onclick="toggleAccordion('${sub.id}', event)" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                <i data-lucide="${isExpanded ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="selectView('subject', '${sub.id}')" class="flex-1 flex items-center justify-between px-2.5 py-2 rounded-xl text-sm transition-colors min-w-0 ${isSubActive ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium'}">
+                <span class="flex items-center gap-2 truncate">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${sub.color}"></span>
+                  <span class="truncate">${escapeHtml(sub.name)}</span>
+                </span>
+                <span class="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold">${subImages.length}</span>
+              </button>
+              <div class="opacity-0 group-hover/sub:opacity-100 flex items-center shrink-0 transition-opacity">
+                <button onclick="openSubjectModal('${sub.id}')" title="Đổi tên / màu môn" class="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="confirmDeleteSubject('${sub.id}')" title="Xóa môn học" class="p-1 rounded text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+            ${lessonsHtml}
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. CRUD: SUBJECTS & LESSONS
+    // =========================================================================
+    function openSubjectModal(subjectId = null) {
+      editingSubjectId = subjectId;
+      const input = document.getElementById('subject-name-input');
+      const title = document.getElementById('subject-modal-title');
+
+      if (subjectId) {
+        const sub = subjects.find(s => s.id === subjectId);
+        title.textContent = 'Chỉnh sửa môn học';
+        input.value = sub ? sub.name : '';
+        selectedSubjectColor = sub ? sub.color : SUBJECT_COLORS[0];
+      } else {
+        title.textContent = 'Thêm môn học mới';
+        input.value = '';
+        selectedSubjectColor = SUBJECT_COLORS[subjects.length % SUBJECT_COLORS.length];
+      }
+
+      renderColorPicker();
+      document.getElementById('subject-modal').classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeSubjectModal() {
+      editingSubjectId = null;
+      document.getElementById('subject-modal').classList.add('hidden');
+    }
+
+    function renderColorPicker() {
+      document.getElementById('color-picker-grid').innerHTML = SUBJECT_COLORS.map(color => `
+        <button type="button" onclick="selectSubjectColor('${color}')" class="w-7 h-7 rounded-full transition-transform ${selectedSubjectColor === color ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 scale-110' : 'hover:scale-105'}" style="background-color: ${color}"></button>
+      `).join('');
+    }
+
+    function selectSubjectColor(color) {
+      selectedSubjectColor = color;
+      renderColorPicker();
+    }
+
+    async function saveSubjectModal() {
+      const name = document.getElementById('subject-name-input').value.trim();
+      if (!name) {
+        showToast('Vui lòng nhập tên môn học!', 'error');
+        return;
+      }
+
+      if (editingSubjectId) {
+        const sub = subjects.find(s => s.id === editingSubjectId);
+        if (sub) {
+          sub.name = name;
+          sub.color = selectedSubjectColor;
+          showToast(`Đã cập nhật môn "${name}"`, 'success');
+        }
+      } else {
+        const newSub = { id: 'sub_' + Date.now(), name, color: selectedSubjectColor, icon: 'book' };
+        subjects.push(newSub);
+        expandedSubjects.add(newSub.id);
+        showToast(`Đã thêm môn "${name}"`, 'success');
+      }
+
+      closeSubjectModal();
+      syncQuickTargetSelectors();
+      renderSidebar();
+      renderMainView();
+      saveMetaToDrive();
+    }
+
+    function confirmDeleteSubject(subjectId) {
+      if (subjects.length <= 1) {
+        showToast('Cần giữ lại ít nhất 1 môn học!', 'error');
+        return;
+      }
+      const sub = subjects.find(s => s.id === subjectId);
+      if (!sub) return;
+      const subImgs = screenshots.filter(s => s.subjectId === subjectId);
+
+      openConfirmModal(
+        `Xóa môn "${sub.name}"?`,
+        `Toàn bộ bài học và ${subImgs.length} ảnh thuộc môn này sẽ bị xóa cả trên web và Google Drive.`,
+        async () => {
+          const deletedImgRefs = subImgs.map(i => ({ id: i.id, driveFileId: i.driveFileId }));
+          deletedImgRefs.forEach(ref => deletedItemIds.add(ref.id));
+
+          lessons = lessons.filter(l => l.subjectId !== subjectId);
+          screenshots = screenshots.filter(s => s.subjectId !== subjectId);
+          subjects = subjects.filter(s => s.id !== subjectId);
+
+          if (activeView.id === subjectId || (activeView.type === 'lesson' && !lessons.some(l => l.id === activeView.id))) {
+            activeView = { type: 'all', id: null };
+          }
+          syncQuickTargetSelectors();
+          renderSidebar();
+          renderMainView();
+          showToast(`Đã xóa môn "${sub.name}" trên web & Drive`, 'info');
+          enqueueDriveSync(() => {
+            const fileIds = deletedImgRefs
+              .map(ref => ref.driveFileId || uploadedFileIdMap.get(ref.id))
+              .filter(Boolean);
+            return callDriveApi({
+              action: 'trashFiles',
+              fileIds,
+              deleteFolder: { subjectName: sub.name },
+              meta: getCleanMetaPayload(),
+            });
+          }, 'Đang xóa trên Drive...');
+        }
+      );
+    }
+
+    function getActiveSubjectIdForNewLesson() {
+      if (activeView.type === 'subject') return activeView.id;
+      if (activeView.type === 'lesson') {
+        const l = lessons.find(x => x.id === activeView.id);
+        if (l) return l.subjectId;
+      }
+      return quickTargetSubjectId || (subjects[0]?.id ?? null);
+    }
+
+    function openLessonModal(subjectId = null, lessonId = null) {
+      editingLessonId = lessonId;
+      const select = document.getElementById('lesson-subject-select');
+      const input = document.getElementById('lesson-name-input');
+      const title = document.getElementById('lesson-modal-title');
+
+      select.innerHTML = subjects.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+
+      if (lessonId) {
+        const les = lessons.find(l => l.id === lessonId);
+        title.textContent = 'Đổi tên bài học';
+        select.value = les ? les.subjectId : (subjectId || subjects[0]?.id);
+        select.disabled = true;
+        input.value = les ? les.name : '';
+      } else {
+        title.textContent = 'Thêm bài học mới';
+        select.value = subjectId || subjects[0]?.id;
+        select.disabled = false;
+        input.value = '';
+      }
+
+      document.getElementById('lesson-modal').classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeLessonModal() {
+      editingLessonId = null;
+      document.getElementById('lesson-modal').classList.add('hidden');
+    }
+
+    async function saveLessonModal() {
+      const subjectId = document.getElementById('lesson-subject-select').value;
+      const name = document.getElementById('lesson-name-input').value.trim();
+      if (!name) {
+        showToast('Vui lòng nhập tên bài học!', 'error');
+        return;
+      }
+
+      if (editingLessonId) {
+        const les = lessons.find(l => l.id === editingLessonId);
+        if (les) {
+          les.name = name;
+          showToast(`Đã đổi tên bài thành "${name}"`, 'success');
+        }
+      } else {
+        const newLes = {
+          id: 'les_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          subjectId,
+          name,
+          createdAt: Date.now(),
+        };
+        lessons.push(newLes);
+        expandedSubjects.add(subjectId);
+        activeView = { type: 'lesson', id: newLes.id };
+        quickTargetSubjectId = subjectId;
+        quickTargetLessonId = newLes.id;
+        showToast(`Đã tạo bài "${name}"`, 'success');
+      }
+
+      closeLessonModal();
+      syncQuickTargetSelectors();
+      renderSidebar();
+      renderMainView();
+      saveMetaToDrive();
+    }
+
+    function confirmDeleteLesson(lessonId) {
+      const les = lessons.find(l => l.id === lessonId);
+      if (!les) return;
+      const sub = subjects.find(s => s.id === les.subjectId);
+      const imgs = screenshots.filter(s => s.lessonId === lessonId);
+
+      openConfirmModal(
+        `Xóa bài "${les.name}"?`,
+        `Bài học này và ${imgs.length} ảnh bên trong sẽ bị xóa cả trên web và Google Drive.`,
+        async () => {
+          const deletedImgRefs = imgs.map(i => ({ id: i.id, driveFileId: i.driveFileId }));
+          deletedImgRefs.forEach(ref => deletedItemIds.add(ref.id));
+
+          screenshots = screenshots.filter(s => s.lessonId !== lessonId);
+          lessons = lessons.filter(l => l.id !== lessonId);
+
+          if (activeView.type === 'lesson' && activeView.id === lessonId) {
+            activeView = { type: 'subject', id: les.subjectId };
+          }
+          syncQuickTargetSelectors();
+          renderSidebar();
+          renderMainView();
+          showToast(`Đã xóa bài "${les.name}" trên web & Drive`, 'info');
+          enqueueDriveSync(() => {
+            const fileIds = deletedImgRefs
+              .map(ref => ref.driveFileId || uploadedFileIdMap.get(ref.id))
+              .filter(Boolean);
+            return callDriveApi({
+              action: 'trashFiles',
+              fileIds,
+              deleteFolder: sub ? { subjectName: sub.name, lessonName: les.name } : null,
+              meta: getCleanMetaPayload(),
+            });
+          }, 'Đang xóa trên Drive...');
+        }
+      );
+    }
+
+    function ensureDefaultLessonForSubject(subjectId, defaultName = null) {
+      const todayLabel = defaultName || `Bài học ngày ${new Date().toLocaleDateString('vi-VN')}`;
+      const existing = lessons.find(l => l.subjectId === subjectId && l.name === todayLabel);
+      if (existing) return existing;
+
+      const newLes = {
+        id: 'les_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        subjectId,
+        name: todayLabel,
+        createdAt: Date.now(),
+      };
+      lessons.push(newLes);
+      expandedSubjects.add(subjectId);
+      return newLes;
+    }
+
+    // =========================================================================
+    // 7. QUICK TARGET, CAPTURE, UPLOAD TO DRIVE & UNDO DELETE
+    // =========================================================================
+    function syncQuickTargetSelectors() {
+      if (!subjects.some(s => s.id === quickTargetSubjectId)) {
+        quickTargetSubjectId = subjects[0]?.id || null;
+      }
+
+      const subSelect = document.getElementById('quick-target-subject');
+      subSelect.innerHTML = subjects.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      if (quickTargetSubjectId) subSelect.value = quickTargetSubjectId;
+
+      const subLessons = getLessonsBySubject(quickTargetSubjectId);
+      const lesSelect = document.getElementById('quick-target-lesson');
+      lesSelect.innerHTML = subLessons.map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join('') +
+        `<option value="__AUTO_TODAY__">+ Tự tạo "Bài học hôm nay"</option>`;
+
+      if (subLessons.some(l => l.id === quickTargetLessonId)) {
+        lesSelect.value = quickTargetLessonId;
+      } else if (subLessons.length > 0) {
+        quickTargetLessonId = subLessons[subLessons.length - 1].id;
+        lesSelect.value = quickTargetLessonId;
+      } else {
+        quickTargetLessonId = '__AUTO_TODAY__';
+        lesSelect.value = '__AUTO_TODAY__';
+      }
+    }
+
+    function onQuickTargetSubjectChange() {
+      quickTargetSubjectId = document.getElementById('quick-target-subject').value;
+      quickTargetLessonId = null;
+      syncQuickTargetSelectors();
+    }
+
+    function onQuickTargetLessonChange() {
+      quickTargetLessonId = document.getElementById('quick-target-lesson').value;
+    }
+
+    function resolveSaveDestination() {
+      if (activeView.type === 'lesson' && activeView.id) {
+        const les = lessons.find(l => l.id === activeView.id);
+        if (les) return { subjectId: les.subjectId, lessonId: les.id };
+      }
+
+      const subId = quickTargetSubjectId || subjects[0].id;
+      if (quickTargetLessonId && quickTargetLessonId !== '__AUTO_TODAY__' && lessons.some(l => l.id === quickTargetLessonId)) {
+        return { subjectId: subId, lessonId: quickTargetLessonId };
+      }
+
+      const autoLesson = ensureDefaultLessonForSubject(subId);
+      quickTargetLessonId = autoLesson.id;
+      syncQuickTargetSelectors();
+      return { subjectId: subId, lessonId: autoLesson.id };
+    }
+
+    function setupGlobalListeners() {
+      window.addEventListener('paste', async (e) => {
+        if (!isAppReady()) return;
+        const items = e.clipboardData?.items;
+        if (!items) return;
+
+        const imageFiles = [];
+        for (const item of items) {
+          if (item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) imageFiles.push(file);
+          }
+        }
+        if (imageFiles.length === 0) return;
+        e.preventDefault();
+
+        const askNote = document.getElementById('ask-note-toggle').checked;
+        if (askNote && imageFiles.length === 1) {
+          const dataUrl = await fileToDataUrl(imageFiles[0]);
+          openQuickNoteModal(dataUrl);
+        } else {
+          for (const file of imageFiles) {
+            const dataUrl = await fileToDataUrl(file);
+            await saveNewScreenshot(dataUrl);
+          }
+        }
+      });
+
+      let dragCounter = 0;
+      const overlay = document.getElementById('drag-overlay');
+
+      window.addEventListener('dragenter', (e) => {
+        if (!isAppReady()) return;
+        e.preventDefault();
+        dragCounter++;
+        const destSub = subjects.find(s => s.id === (activeView.type === 'lesson' ? lessons.find(l => l.id === activeView.id)?.subjectId : quickTargetSubjectId));
+        const destLes = lessons.find(l => l.id === (activeView.type === 'lesson' ? activeView.id : quickTargetLessonId));
+        document.getElementById('drag-target-label').textContent = destSub
+          ? `Lưu vào: ${destSub.name} > ${destLes ? destLes.name : 'Bài học hôm nay'}`
+          : 'Ảnh sẽ được lưu vào bài học hiện tại';
+        overlay.classList.remove('hidden');
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          overlay.classList.add('hidden');
+        }
+      });
+
+      window.addEventListener('dragover', (e) => e.preventDefault());
+
+      window.addEventListener('drop', async (e) => {
+        if (!isAppReady()) return;
+        e.preventDefault();
+        dragCounter = 0;
+        overlay.classList.add('hidden');
+
+        const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type.startsWith('image/'));
+        for (const file of files) {
+          const dataUrl = await fileToDataUrl(file);
+          await saveNewScreenshot(dataUrl, file.name.replace(/\.[^/.]+$/, ''));
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName;
+        const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+        if (!isTyping && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          if (lastPastedId && screenshots.some(s => s.id === lastPastedId)) {
+            e.preventDefault();
+            const targetId = lastPastedId;
+            lastPastedId = null;
+            quickDeleteImage(targetId);
+            return;
+          }
+        }
+
+        if (!currentLightboxId) return;
+        if (e.key === 'Escape') closeLightbox();
+        else if (!isTyping && e.key === 'ArrowLeft') navigateLightbox(-1);
+        else if (!isTyping && e.key === 'ArrowRight') navigateLightbox(1);
+      });
+    }
+
+    async function handleFileInput(event) {
+      if (!isAppReady()) {
+        openDriveConfigModal(false);
+        return;
+      }
+      const files = Array.from(event.target.files || []).filter(f => f.type.startsWith('image/'));
+      for (const file of files) {
+        const dataUrl = await fileToDataUrl(file);
+        await saveNewScreenshot(dataUrl, file.name.replace(/\.[^/.]+$/, ''));
+      }
+      event.target.value = '';
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function captureScreen() {
+      if (!isAppReady()) {
+        openDriveConfigModal(false);
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        showToast('Trình duyệt không hỗ trợ chụp màn hình trực tiếp. Hãy dùng Ctrl+V nhé!', 'error');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: 'never' },
+          audio: false,
+        });
+        const video = document.createElement('video');
+        video.srcObject = stream;
+        await video.play();
+        await new Promise(r => setTimeout(r, 150));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        stream.getTracks().forEach(t => t.stop());
+
+        const dataUrl = canvas.toDataURL('image/webp', 0.9);
+        await saveNewScreenshot(dataUrl, '');
+      } catch (err) {
+        showToast('Đã hủy chụp màn hình hoặc bị chặn quyền. Mẹo: Chụp bằng phím tắt rồi nhấn Ctrl+V!', 'info');
+      }
+    }
+
+    async function saveNewScreenshot(dataUrl, customTitle = '', customNote = '', overrideDest = null) {
+      if (!isAppReady()) {
+        openDriveConfigModal(false);
+        return;
+      }
+
+      const dest = overrideDest || resolveSaveDestination();
+      const now = Date.now();
+      const lessonImgs = screenshots.filter(s => s.lessonId === dest.lessonId);
+      const maxOrder = lessonImgs.reduce((max, s) => Math.max(max, s.order ?? s.createdAt), 0);
+      const nextOrderNum = lessonImgs.length + 1;
+
+      const sub = subjects.find(s => s.id === dest.subjectId);
+      const les = lessons.find(l => l.id === dest.lessonId);
+
+      const newItem = {
+        id: 'img_' + now + '_' + Math.random().toString(36).slice(2, 7),
+        imageData: dataUrl,
+        driveFileId: '',
+        imageUrl: '',
+        uploading: !isLocalDemoMode,
+        title: customTitle.trim() || `Ảnh #${nextOrderNum} (${formatTimeWithSeconds(now)})`,
+        note: customNote.trim(),
+        subjectId: dest.subjectId,
+        lessonId: dest.lessonId,
+        copied: false,
+        createdAt: now,
+        order: Math.max(now, maxOrder + 1),
+        size: Math.round((dataUrl.length * 3) / 4),
+      };
+
+      screenshots.push(newItem);
+      lastPastedId = newItem.id;
+
+      renderSidebar();
+      renderMainView();
+
+      if (isLocalDemoMode) {
+        saveLocalDemoData();
+        showToast(`Đã lưu Ảnh #${nextOrderNum} vào "${les?.name || 'Bài học'}"`, 'success', {
+          duration: 6000,
+          actionLabel: 'Xóa ảnh vừa dán',
+          actionClass: 'bg-red-500 hover:bg-red-600 text-white',
+          onAction: () => quickDeleteImage(newItem.id),
+        });
+        return;
+      }
+
+      showToast(`Đang tải Ảnh #${nextOrderNum} lên Drive...`, 'info', {
+        duration: 5000,
+        actionLabel: 'Xóa ảnh vừa dán',
+        actionClass: 'bg-red-500 hover:bg-red-600 text-white',
+        onAction: () => quickDeleteImage(newItem.id),
+      });
+
+      enqueueDriveSync(async () => {
+        // Nếu người dùng đã bấm xóa ảnh trước khi kịp tải lên Drive thì bỏ qua luôn
+        if (deletedItemIds.has(newItem.id)) return;
+
+        const res = await callDriveApi({
+          action: 'uploadImage',
+          itemId: newItem.id,
+          imageData: dataUrl,
+          fileName: newItem.title,
+          subjectName: sub?.name || 'Chung',
+          lessonName: les?.name || 'Bai_hoc',
+          meta: getCleanMetaPayload(),
+        });
+
+        uploadedFileIdMap.set(newItem.id, res.driveFileId);
+        const target = screenshots.find(s => s.id === newItem.id);
+        if (target) {
+          target.driveFileId = res.driveFileId;
+          target.imageUrl = res.imageUrl;
+          target.uploading = false;
+          renderMainView();
+        } else if (deletedItemIds.has(newItem.id) && res.driveFileId) {
+          // Trường hợp ảnh bị xóa ngay trong lúc đang tải lên
+          await callDriveApi({
+            action: 'trashFiles',
+            fileIds: [res.driveFileId],
+            meta: getCleanMetaPayload(),
+          });
+        }
+      }, 'Đang tải ảnh lên Drive...');
+    }
+
+    async function quickDeleteImage(id) {
+      if (!id) return;
+      const item = screenshots.find(s => s.id === id);
+      if (!item) return;
+
+      const orderMap = computeLessonOrderMap();
+      const deletedOrderNum = orderMap.get(id) || '';
+
+      deletedItemIds.add(id);
+      lastDeletedItem = { ...item };
+      if (lastPastedId === id) lastPastedId = null;
+
+      screenshots = screenshots.filter(s => s.id !== id);
+      if (currentLightboxId === id) closeLightbox();
+
+      renderSidebar();
+      renderMainView();
+
+      showToast(
+        isLocalDemoMode ? `Đã xóa Ảnh #${deletedOrderNum}` : `Đã xóa Ảnh #${deletedOrderNum} trên web & Google Drive`,
+        'info',
+        {
+          duration: 6000,
+          actionLabel: 'Hoàn tác (Khôi phục)',
+          actionClass: 'bg-white text-indigo-700 hover:bg-indigo-50',
+          onAction: () => undoLastDelete(),
+        }
+      );
+
+      enqueueDriveSync(async () => {
+        const fid = item.driveFileId || uploadedFileIdMap.get(id) || '';
+        await callDriveApi({
+          action: 'trashFiles',
+          fileIds: fid ? [fid] : [],
+          meta: getCleanMetaPayload(),
+        });
+      }, 'Đang xóa trên Drive...');
+    }
+
+    async function undoLastDelete() {
+      if (!lastDeletedItem) return;
+      const restored = { ...lastDeletedItem };
+      lastDeletedItem = null;
+      deletedItemIds.delete(restored.id);
+
+      const knownFileId = restored.driveFileId || uploadedFileIdMap.get(restored.id) || '';
+      if (knownFileId) restored.driveFileId = knownFileId;
+
+      screenshots.push(restored);
+      renderSidebar();
+      renderMainView();
+      showToast('Đã khôi phục ảnh vừa xóa!', 'success');
+
+      enqueueDriveSync(async () => {
+        const fid = restored.driveFileId || uploadedFileIdMap.get(restored.id) || '';
+        if (fid) {
+          await callDriveApi({
+            action: 'restoreFile',
+            fileId: fid,
+            meta: getCleanMetaPayload(),
+          });
+        } else if (restored.imageData) {
+          const sub = subjects.find(s => s.id === restored.subjectId);
+          const les = lessons.find(l => l.id === restored.lessonId);
+          const res = await callDriveApi({
+            action: 'uploadImage',
+            itemId: restored.id,
+            imageData: restored.imageData,
+            fileName: restored.title,
+            subjectName: sub?.name || 'Chung',
+            lessonName: les?.name || 'Bai_hoc',
+            meta: getCleanMetaPayload(),
+          });
+          uploadedFileIdMap.set(restored.id, res.driveFileId);
+          restored.driveFileId = res.driveFileId;
+          restored.imageUrl = res.imageUrl;
+          restored.uploading = false;
+          renderMainView();
+        }
+      }, 'Đang khôi phục trên Drive...');
+    }
+
+    async function moveImageOrder(id, direction) {
+      const target = screenshots.find(s => s.id === id);
+      if (!target) return;
+
+      const lessonImgs = screenshots
+        .filter(s => s.lessonId === target.lessonId)
+        .sort((a, b) => (a.order ?? a.createdAt) - (b.order ?? b.createdAt));
+
+      const idx = lessonImgs.findIndex(s => s.id === id);
+      const swapIdx = idx + direction;
+      if (idx === -1 || swapIdx < 0 || swapIdx >= lessonImgs.length) return;
+
+      lessonImgs.forEach((img, i) => { img.order = (i + 1) * 1000; });
+      const tempOrder = lessonImgs[idx].order;
+      lessonImgs[idx].order = lessonImgs[swapIdx].order;
+      lessonImgs[swapIdx].order = tempOrder;
+
+      renderMainView();
+      if (currentLightboxId === id) openLightbox(id);
+      showToast(`Đã đổi vị trí sang #${swapIdx + 1}`, 'info', { duration: 1800 });
+      saveMetaToDrive();
+    }
+
+    function moveLightboxOrder(direction) {
+      if (currentLightboxId) moveImageOrder(currentLightboxId, direction);
+    }
+
+    function computeLessonOrderMap() {
+      const orderMap = new Map();
+      const byLesson = {};
+      screenshots.forEach(s => {
+        if (!byLesson[s.lessonId]) byLesson[s.lessonId] = [];
+        byLesson[s.lessonId].push(s);
+      });
+      Object.values(byLesson).forEach(arr => {
+        arr.sort((a, b) => (a.order ?? a.createdAt) - (b.order ?? b.createdAt));
+        arr.forEach((item, idx) => orderMap.set(item.id, idx + 1));
+      });
+      return orderMap;
+    }
+
+    // Quick Note Modal
+    function openQuickNoteModal(dataUrl) {
+      pendingPasteDataUrl = dataUrl;
+      document.getElementById('qn-preview').src = dataUrl;
+
+      const subSelect = document.getElementById('qn-subject');
+      subSelect.innerHTML = subjects.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      subSelect.value = getActiveSubjectIdForNewLesson() || subjects[0]?.id;
+
+      populateQuickNoteLessons();
+      if (activeView.type === 'lesson' && activeView.id) {
+        document.getElementById('qn-lesson').value = activeView.id;
+      }
+
+      const noteInput = document.getElementById('qn-note');
+      noteInput.value = '';
+      document.getElementById('quick-note-modal').classList.remove('hidden');
+      setTimeout(() => noteInput.focus(), 50);
+    }
+
+    function populateQuickNoteLessons() {
+      const subId = document.getElementById('qn-subject').value;
+      const subLessons = getLessonsBySubject(subId);
+      const lesSelect = document.getElementById('qn-lesson');
+      lesSelect.innerHTML = subLessons.map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join('') +
+        `<option value="__AUTO_TODAY__">+ Tự tạo "Bài học hôm nay"</option>`;
+    }
+
+    function closeQuickNoteModal() {
+      pendingPasteDataUrl = null;
+      document.getElementById('quick-note-modal').classList.add('hidden');
+    }
+
+    async function saveQuickNoteImage() {
+      if (!pendingPasteDataUrl) return;
+      const subId = document.getElementById('qn-subject').value;
+      let lesId = document.getElementById('qn-lesson').value;
+      const note = document.getElementById('qn-note').value;
+      const dataUrl = pendingPasteDataUrl;
+
+      if (lesId === '__AUTO_TODAY__' || !lessons.some(l => l.id === lesId)) {
+        const autoLes = ensureDefaultLessonForSubject(subId);
+        lesId = autoLes.id;
+      }
+
+      closeQuickNoteModal();
+      await saveNewScreenshot(dataUrl, '', note, { subjectId: subId, lessonId: lesId });
+    }
+
+    // =========================================================================
+    // 8. MAIN GALLERY VIEW, BREADCRUMB & PROGRESS BAR
+    // =========================================================================
+    function setStatusFilter(filter) {
+      statusFilter = filter;
+      renderMainView();
+    }
+
+    function getScopedScreenshots() {
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      return screenshots.filter(item => {
+        if (activeView.type === 'subject' && item.subjectId !== activeView.id) return false;
+        if (activeView.type === 'lesson' && item.lessonId !== activeView.id) return false;
+        if (query) {
+          const les = lessons.find(l => l.id === item.lessonId);
+          const sub = subjects.find(s => s.id === item.subjectId);
+          const matchTitle = (item.title || '').toLowerCase().includes(query);
+          const matchNote = (item.note || '').toLowerCase().includes(query);
+          const matchLes = (les?.name || '').toLowerCase().includes(query);
+          const matchSub = (sub?.name || '').toLowerCase().includes(query);
+          if (!matchTitle && !matchNote && !matchLes && !matchSub) return false;
+        }
+        return true;
+      });
+    }
+
+    function getFilteredScreenshots() {
+      const scoped = getScopedScreenshots();
+      const sortOrder = document.getElementById('sort-select').value;
+      const orderMap = computeLessonOrderMap();
+
+      let list = scoped.filter(item => {
+        if (statusFilter === 'uncopied' && item.copied) return false;
+        if (statusFilter === 'copied' && !item.copied) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        const ordA = a.order ?? a.createdAt;
+        const ordB = b.order ?? b.createdAt;
+        return sortOrder === 'oldest' ? ordA - ordB : ordB - ordA;
+      });
+      return list.map(item => ({ ...item, orderNum: orderMap.get(item.id) || 1 }));
+    }
+
+    function renderMainView() {
+      const breadcrumbEl = document.getElementById('breadcrumb-area');
+      const quickTargetBar = document.getElementById('quick-target-bar');
+      const lessonPasteHint = document.getElementById('lesson-paste-hint');
+
+      if (activeView.type === 'all') {
+        breadcrumbEl.innerHTML = `<i data-lucide="layout-grid" class="w-4 h-4 text-indigo-500"></i> <span>Tất cả ảnh</span>`;
+        quickTargetBar.classList.remove('hidden');
+        lessonPasteHint.classList.add('hidden');
+      } else if (activeView.type === 'subject') {
+        const sub = subjects.find(s => s.id === activeView.id);
+        breadcrumbEl.innerHTML = `
+          <button onclick="selectView('all')" class="text-slate-400 hover:text-indigo-600 transition-colors">Kho ảnh</button>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+          <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${sub?.color || '#64748b'}"></span>
+          <span>${escapeHtml(sub?.name || 'Môn học')}</span>
+        `;
+        quickTargetBar.classList.remove('hidden');
+        lessonPasteHint.classList.add('hidden');
+      } else if (activeView.type === 'lesson') {
+        const les = lessons.find(l => l.id === activeView.id);
+        const sub = subjects.find(s => s.id === les?.subjectId);
+        breadcrumbEl.innerHTML = `
+          <button onclick="selectView('subject', '${sub?.id}')" class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition-colors">
+            <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${sub?.color || '#64748b'}"></span>
+            <span>${escapeHtml(sub?.name || '')}</span>
+          </button>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+          <span class="text-indigo-600 dark:text-indigo-400 truncate">${escapeHtml(les?.name || 'Bài học')}</span>
+        `;
+        quickTargetBar.classList.add('hidden');
+        lessonPasteHint.classList.remove('hidden');
+      }
+
+      ['all', 'uncopied', 'copied'].forEach(key => {
+        const btn = document.getElementById('pill-' + key);
+        btn.className = statusFilter === key
+          ? 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs font-semibold transition-all'
+          : 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-all';
+      });
+
+      const scoped = getScopedScreenshots();
+      const totalScoped = scoped.length;
+      const copiedScoped = scoped.filter(s => s.copied).length;
+      const pct = totalScoped > 0 ? Math.round((copiedScoped / totalScoped) * 100) : 0;
+      document.getElementById('progress-text').textContent = `${copiedScoped}/${totalScoped} (${pct}%)`;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+
+      const list = getFilteredScreenshots();
+      const grid = document.getElementById('gallery-grid');
+      const emptyState = document.getElementById('empty-state');
+
+      if (list.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      grid.innerHTML = list.map(item => {
+        const sub = subjects.find(s => s.id === item.subjectId) || { name: 'Khác', color: '#64748b' };
+        const les = lessons.find(l => l.id === item.lessonId) || { name: 'Chưa phân loại' };
+        const imgSrc = getImageSrc(item);
+
+        return `
+          <div class="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700 transition-all flex flex-col">
+            <div onclick="openLightbox('${item.id}')" class="relative aspect-video bg-slate-100 dark:bg-slate-950 overflow-hidden cursor-pointer">
+              <img src="${imgSrc}" alt="${escapeHtml(item.title)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />
+              ${item.uploading ? `
+                <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center text-white text-xs font-semibold gap-1.5">
+                  <i data-lucide="loader-2" class="w-4 h-4 spin-anim"></i>
+                  Đang tải lên Drive...
+                </div>
+              ` : ''}
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shadow-md">#${item.orderNum}</span>
+                <span class="px-2 py-0.5 rounded-lg text-[11px] font-mono font-medium bg-slate-900/75 text-white backdrop-blur-xs">${formatTimeWithSeconds(item.createdAt)}</span>
+              </div>
+              <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                <button onclick="event.stopPropagation(); toggleCopied('${item.id}')" title="${item.copied ? 'Đánh dấu chưa chép' : 'Đánh dấu đã chép'}" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold shadow-sm transition-all ${item.copied ? 'bg-emerald-500 text-white' : 'bg-white/95 dark:bg-slate-900/95 text-amber-600 dark:text-amber-400 hover:bg-emerald-500 hover:text-white'}">
+                  <i data-lucide="${item.copied ? 'check-circle-2' : 'clock'}" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">${item.copied ? 'Đã chép' : 'Chưa chép'}</span>
+                </button>
+                <button onclick="event.stopPropagation(); quickDeleteImage('${item.id}')" title="Xóa nhanh ảnh này" class="p-1.5 rounded-lg bg-red-500/95 hover:bg-red-600 text-white shadow-sm transition-all">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <div onclick="openLightbox('${item.id}')" class="p-3.5 flex-1 flex flex-col justify-between cursor-pointer">
+              <div>
+                ${activeView.type !== 'lesson' ? `
+                  <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1 truncate">
+                    <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${sub.color}"></span>
+                    <span class="truncate">${escapeHtml(sub.name)} › ${escapeHtml(les.name)}</span>
+                  </div>
+                ` : ''}
+                <h3 class="font-semibold text-sm text-slate-800 dark:text-slate-100 line-clamp-1">${escapeHtml(item.title || 'Slide bài giảng')}</h3>
+                ${item.note ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">${escapeHtml(item.note)}</p>` : ''}
+              </div>
+              <div class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                <span class="flex items-center gap-1">
+                  <i data-lucide="calendar" class="w-3 h-3"></i>
+                  ${formatDateShort(item.createdAt)}
+                </span>
+                <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                  <button onclick="moveImageOrder('${item.id}', -1)" title="Đưa lên trước" class="p-1 rounded-md hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-slate-500 hover:text-indigo-600 transition-colors">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="moveImageOrder('${item.id}', 1)" title="Đẩy ra sau" class="p-1 rounded-md hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-slate-500 hover:text-indigo-600 transition-colors">
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    async function toggleCopied(id) {
+      const item = screenshots.find(s => s.id === id);
+      if (!item) return;
+      item.copied = !item.copied;
+      renderSidebar();
+      renderMainView();
+      if (currentLightboxId === id) updateLightboxCopiedBtn(item.copied);
+      saveMetaToDrive();
+    }
+
+    // =========================================================================
+    // 9. LIGHTBOX VIEWER, EDITOR & MOVE IMAGE
+    // =========================================================================
+    function openLightbox(id) {
+      const list = getFilteredScreenshots();
+      const idx = list.findIndex(s => s.id === id);
+      if (idx === -1) return;
+
+      const item = list[idx];
+      currentLightboxId = id;
+      currentZoom = 1;
+
+      document.getElementById('lb-image').src = getImageSrc(item);
+      applyZoom();
+      const lessonTotal = screenshots.filter(s => s.lessonId === item.lessonId).length;
+      document.getElementById('lb-order-badge').textContent = `#${item.orderNum} / ${lessonTotal}`;
+      document.getElementById('lb-time-badge').textContent = formatTimeWithSeconds(item.createdAt);
+      document.getElementById('lb-date').textContent = formatDateTime(item.createdAt);
+      document.getElementById('lb-title').value = item.title || '';
+      document.getElementById('lb-note').value = item.note || '';
+
+      const subSelect = document.getElementById('lb-subject');
+      subSelect.innerHTML = subjects.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      subSelect.value = item.subjectId;
+      populateLightboxLessons(item.subjectId, item.lessonId);
+
+      updateLightboxCopiedBtn(item.copied);
+
+      document.getElementById('lb-prev-btn').disabled = idx === 0;
+      document.getElementById('lb-prev-btn').classList.toggle('opacity-30', idx === 0);
+      document.getElementById('lb-next-btn').disabled = idx === list.length - 1;
+      document.getElementById('lb-next-btn').classList.toggle('opacity-30', idx === list.length - 1);
+
+      document.getElementById('lightbox-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function populateLightboxLessons(subjectId, selectedLessonId = null) {
+      const subLessons = getLessonsBySubject(subjectId);
+      const lesSelect = document.getElementById('lb-lesson');
+      lesSelect.innerHTML = subLessons.map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join('') +
+        `<option value="__AUTO_TODAY__">+ Tạo "Bài học hôm nay"</option>`;
+      if (selectedLessonId && subLessons.some(l => l.id === selectedLessonId)) {
+        lesSelect.value = selectedLessonId;
+      } else if (subLessons.length > 0) {
+        lesSelect.value = subLessons[0].id;
+      } else {
+        lesSelect.value = '__AUTO_TODAY__';
+      }
+    }
+
+    async function onLightboxSubjectChange() {
+      const newSubId = document.getElementById('lb-subject').value;
+      populateLightboxLessons(newSubId);
+      await onLightboxLessonChange();
+    }
+
+    async function onLightboxLessonChange() {
+      if (!currentLightboxId) return;
+      const item = screenshots.find(s => s.id === currentLightboxId);
+      if (!item) return;
+
+      const newSubId = document.getElementById('lb-subject').value;
+      let newLesId = document.getElementById('lb-lesson').value;
+
+      if (newLesId === '__AUTO_TODAY__') {
+        const autoLes = ensureDefaultLessonForSubject(newSubId);
+        newLesId = autoLes.id;
+        populateLightboxLessons(newSubId, newLesId);
+      }
+
+      item.subjectId = newSubId;
+      item.lessonId = newLesId;
+
+      const sub = subjects.find(s => s.id === newSubId);
+      const les = lessons.find(l => l.id === newLesId);
+      renderSidebar();
+      renderMainView();
+      showToast(`Đã chuyển ảnh sang ${sub?.name} > ${les?.name}`, 'success');
+      saveMetaToDrive();
+    }
+
+    function closeLightbox() {
+      currentLightboxId = null;
+      document.getElementById('lightbox-modal').classList.add('hidden');
+    }
+
+    function navigateLightbox(dir) {
+      if (!currentLightboxId) return;
+      const list = getFilteredScreenshots();
+      const idx = list.findIndex(s => s.id === currentLightboxId);
+      const next = idx + dir;
+      if (next >= 0 && next < list.length) openLightbox(list[next].id);
+    }
+
+    function zoomImage(delta) {
+      currentZoom = Math.min(3, Math.max(0.5, currentZoom + delta));
+      applyZoom();
+    }
+
+    function resetZoom() {
+      currentZoom = 1;
+      applyZoom();
+    }
+
+    function applyZoom() {
+      document.getElementById('lb-image').style.transform = `scale(${currentZoom})`;
+      document.getElementById('lb-zoom-label').textContent = `${Math.round(currentZoom * 100)}%`;
+    }
+
+    function updateLightboxCopiedBtn(isCopied) {
+      const btn = document.getElementById('lb-copied-btn');
+      if (isCopied) {
+        btn.className = 'w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 transition-all';
+        btn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> Đã chép bài`;
+      } else {
+        btn.className = 'w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 transition-all';
+        btn.innerHTML = `<i data-lucide="clock" class="w-4 h-4"></i> Chưa chép bài (Bấm để đánh dấu)`;
+      }
+      lucide.createIcons();
+    }
+
+    function toggleLightboxCopied() {
+      if (currentLightboxId) toggleCopied(currentLightboxId);
+    }
+
+    function scheduleLightboxSave() {
+      clearTimeout(lightboxSaveTimer);
+      lightboxSaveTimer = setTimeout(() => {
+        if (!currentLightboxId) return;
+        const item = screenshots.find(s => s.id === currentLightboxId);
+        if (!item) return;
+        item.title = document.getElementById('lb-title').value;
+        item.note = document.getElementById('lb-note').value;
+        renderMainView();
+        saveMetaToDrive();
+      }, 450);
+    }
+
+    function downloadLightboxImage() {
+      const item = screenshots.find(s => s.id === currentLightboxId);
+      if (!item) return;
+      const a = document.createElement('a');
+      if (item.driveFileId) {
+        a.href = `https://drive.google.com/uc?export=download&id=${item.driveFileId}`;
+        a.target = '_blank';
+      } else {
+        a.href = getImageSrc(item);
+        a.download = `${(item.title || 'bai-giang').replace(/[^a-zA-Z0-9\u00C0-\u1EF9_-]/g, '_')}.png`;
+      }
+      a.click();
+    }
+
+    // =========================================================================
+    // 10. PRINT / PDF, BACKUP / RESTORE & HELPERS
+    // =========================================================================
+    function printCurrentView() {
+      const list = getFilteredScreenshots();
+      if (list.length === 0) {
+        showToast('Không có ảnh nào trong mục hiện tại để in!', 'error');
+        return;
+      }
+
+      let heading = 'Tất cả ảnh bài giảng';
+      if (activeView.type === 'subject') {
+        const sub = subjects.find(s => s.id === activeView.id);
+        heading = `Môn ${sub?.name || ''}`;
+      } else if (activeView.type === 'lesson') {
+        const les = lessons.find(l => l.id === activeView.id);
+        const sub = subjects.find(s => s.id === les?.subjectId);
+        heading = `${sub?.name || ''} — ${les?.name || ''}`;
+      }
+
+      document.getElementById('print-title').textContent = heading;
+      document.getElementById('print-subtitle').textContent = `Tổng cộng ${list.length} ảnh bài giảng • SnapStudy`;
+      document.getElementById('print-date').textContent = `Xuất lúc: ${formatDateTime(Date.now())}`;
+
+      document.getElementById('print-items').innerHTML = list.map(item => {
+        const sub = subjects.find(s => s.id === item.subjectId);
+        const les = lessons.find(l => l.id === item.lessonId);
+        return `
+          <div class="print-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong style="font-size:15px;">#${item.orderNum}. ${escapeHtml(item.title || 'Slide bài giảng')}</strong>
+              <span style="font-size:12px; color:#475569;">${escapeHtml(sub?.name || '')} › ${escapeHtml(les?.name || '')} • ${formatDateTime(item.createdAt)}</span>
+            </div>
+            <img src="${getImageSrc(item)}" alt="" />
+            ${item.note ? `<div style="margin-top:8px; padding:8px 12px; background:#f8fafc; border-radius:8px; font-size:13px; white-space:pre-wrap;"><strong>Ghi chú:</strong> ${escapeHtml(item.note)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      window.print();
+    }
+
+    function exportDataJSON() {
+      const payload = {
+        app: 'SnapStudy-Drive',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        subjects,
+        lessons,
+        screenshots: isLocalDemoMode ? screenshots : getCleanMetaPayload().screenshots,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SnapStudy_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã tải xuống file sao lưu JSON!', 'success');
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!Array.isArray(data.subjects) || !Array.isArray(data.screenshots)) throw new Error('Invalid');
+          subjects = data.subjects;
+          lessons = Array.isArray(data.lessons) ? data.lessons : [];
+          screenshots = data.screenshots;
+          syncQuickTargetSelectors();
+          renderSidebar();
+          renderMainView();
+          await saveMetaToDrive();
+          showToast(`Khôi phục thành công ${data.screenshots.length} ảnh!`, 'success');
+        } catch (err) {
+          showToast('File sao lưu không hợp lệ!', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      pendingConfirmCallback = onConfirm;
+      document.getElementById('confirm-ok-btn').onclick = async () => {
+        closeConfirmModal();
+        if (pendingConfirmCallback) await pendingConfirmCallback();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    function showToast(message, type = 'success', options = {}) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-slate-900 dark:bg-white text-white dark:text-slate-900',
+        error: 'bg-red-600 text-white',
+        info: 'bg-indigo-600 text-white',
+      };
+      const icons = { success: 'check-circle-2', error: 'alert-circle', info: 'info' };
+
+      toast.className = `toast-enter pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+
+      if (options.actionLabel && typeof options.onAction === 'function') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = options.actionLabel;
+        btn.className = `ml-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors shrink-0 ${options.actionClass || 'bg-white/20 hover:bg-white/30'}`;
+        btn.onclick = () => {
+          options.onAction();
+          toast.remove();
+        };
+        toast.appendChild(btn);
+      }
+
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      const duration = options.duration || 2800;
+      setTimeout(() => {
+        if (!toast.isConnected) return;
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        toast.style.transition = 'all 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, duration);
+    }
+
+    function formatDateTime(ts) {
+      return new Date(ts).toLocaleString('vi-VN', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric',
+      });
+    }
+
+    function formatTimeWithSeconds(ts) {
+      return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function formatDateShort(ts) {
+      return new Date(ts).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    window.addEventListener('DOMContentLoaded', bootApp);
+  </script>
+</body>
+</html>
