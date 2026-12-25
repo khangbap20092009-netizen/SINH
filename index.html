@@ -335,9 +335,20 @@
             <span>Hỏi ghi chú khi dán</span>
           </label>
 
-          <button onclick="captureScreen()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">
+          <!-- Vừa học vừa chụp (Space) -->
+          <button
+            id="btn-live-capture"
+            onclick="toggleLiveCapture()"
+            class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
+            title="Chọn màn hình học 1 lần, sau đó bấm Space để chụp liên tục"
+          >
+            <i data-lucide="radio" class="w-4 h-4"></i>
+            <span class="hidden sm:inline" id="btn-live-capture-text">Vừa học vừa chụp (Space)</span>
+          </button>
+
+          <button onclick="captureScreen()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors" title="Chụp 1 ảnh màn hình">
             <i data-lucide="monitor-dot" class="w-4 h-4"></i>
-            <span class="hidden sm:inline">Chụp màn hình</span>
+            <span class="hidden 2xl:inline">Chụp 1 ảnh</span>
           </button>
 
           <label class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer transition-colors" title="Chọn ảnh từ máy tính">
@@ -415,12 +426,12 @@
           </div>
           <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">Chưa có ảnh nào ở đây</h3>
           <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-            Chụp màn hình bài giảng rồi nhấn <strong>Ctrl+V</strong> ngay tại đây, kéo thả ảnh vào, hoặc bấm nút <strong>Chụp màn hình</strong> để lưu tự động!
+            Bấm <strong>Vừa học vừa chụp (Space)</strong> để chọn màn hình học 1 lần rồi bấm Space mỗi khi cần lưu slide, hoặc nhấn <strong>Ctrl+V</strong> để dán ảnh ngay tại đây!
           </p>
           <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button onclick="captureScreen()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">
-              <i data-lucide="monitor-dot" class="w-4 h-4"></i>
-              Chụp màn hình ngay
+            <button onclick="toggleLiveCapture()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">
+              <i data-lucide="radio" class="w-4 h-4"></i>
+              Vừa học vừa chụp (Space)
             </button>
             <label class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors">
               <i data-lucide="upload" class="w-4 h-4"></i>
@@ -633,6 +644,26 @@
     </div>
   </div>
 
+  <!-- ================= LIVE CAPTURE FLOATING BAR ================= -->
+  <div id="live-capture-bar" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 dark:bg-slate-800 text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3">
+    <span class="flex items-center gap-2 text-xs font-semibold">
+      <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+      Đang kết nối màn hình học
+    </span>
+    <span class="text-slate-500">|</span>
+    <button onclick="snapFromLiveStream()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 transition-colors">
+      <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+      Chụp ngay (Space)
+    </button>
+    <button onclick="openLivePiP()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-700 hover:bg-slate-600 transition-colors" title="Mở thanh chụp luôn nổi trên màn hình bài giảng">
+      <i data-lucide="picture-in-picture-2" class="w-3.5 h-3.5"></i>
+      Thanh nổi
+    </button>
+    <button onclick="stopLiveCapture()" class="p-1.5 rounded-xl bg-red-500/20 hover:bg-red-600 text-red-300 hover:text-white transition-colors" title="Dừng chế độ vừa học vừa chụp">
+      <i data-lucide="square" class="w-3.5 h-3.5"></i>
+    </button>
+  </div>
+
   <!-- ================= TOAST CONTAINER ================= -->
   <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -702,6 +733,13 @@
     let lastDeletedItem = null;
     const uploadedFileIdMap = new Map();
     const deletedItemIds = new Set();
+
+    // Live Study Capture state
+    let liveStream = null;
+    let liveVideoEl = null;
+    let isLiveCaptureActive = false;
+    let lastSnapTime = 0;
+    let pipWindow = null;
 
     // =========================================================================
     // 2. GOOGLE DRIVE API LAYER & LOCAL DEMO MODE
@@ -790,7 +828,7 @@
       lucide.createIcons();
     }
 
-    // Mã nguồn Google Apps Script (Code.gs) nhúng sẵn trong phần hướng dẫn
+    // Mã nguồn Google Apps Script (Code.gs) đã sửa hoàn chỉnh
     const GAS_CODE_TEMPLATE = `function doGet(e) {
   return ContentService.createTextOutput(
     JSON.stringify({ ok: true, message: 'SnapStudy Drive API đang hoạt động!' })
@@ -833,6 +871,30 @@ function doPost(e) {
       const blob = Utilities.newBlob(bytes, mimeType, \`\${sanitizeName(fileName || 'slide')}.\${ext}\`);
 
       const file = lesFolder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const driveFileId = file.getId();
+      const imageUrl = 'https://lh3.googleusercontent.com/d/' + driveFileId;
+
+      if (meta) {
+        if (Array.isArray(meta.screenshots) && body.itemId) {
+          const target = meta.screenshots.find(s => s.id === body.itemId);
+          if (target) {
+            target.driveFileId = driveFileId;
+            target.imageUrl = imageUrl;
+          }
+        }
+        writeDbFile(rootFolder, meta);
+      }
+
+      return jsonResponse({ ok: true, driveFileId: driveFileId, imageUrl: imageUrl });
+    }
+
+    // 3. Lưu metadata (môn học, bài học, ghi chú, trạng thái đã chép, thứ tự ảnh)
+    if (action === 'saveMeta') {
+      if (body.meta) writeDbFile(rootFolder, body.meta);
+      return jsonResponse({ ok: true });
+    }
+
     // 4. Xóa ảnh & thư mục trên Drive (chuyển vào Thùng rác Drive để có thể hoàn tác)
     if (action === 'trashFiles') {
       const fileIds = body.fileIds || [];
@@ -845,7 +907,6 @@ function doPost(e) {
         } catch (err) {}
       });
 
-      // Xóa luôn thư mục Môn học hoặc Bài học tương ứng trên Drive nếu có yêu cầu
       if (body.deleteFolder && body.deleteFolder.subjectName) {
         try {
           const subIt = rootFolder.getFoldersByName(sanitizeName(body.deleteFolder.subjectName));
@@ -1621,7 +1682,7 @@ function jsonResponse(obj) {
     }
 
     // =========================================================================
-    // 7. QUICK TARGET, CAPTURE, UPLOAD TO DRIVE & UNDO DELETE
+    // 7. QUICK TARGET, CAPTURE, LIVE CAPTURE (SPACE), UPLOAD & UNDO DELETE
     // =========================================================================
     function syncQuickTargetSelectors() {
       if (!subjects.some(s => s.id === quickTargetSubjectId)) {
@@ -1746,6 +1807,13 @@ function jsonResponse(obj) {
         const tag = document.activeElement?.tagName;
         const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
+        // Bấm Space để chụp nhanh khi đang bật chế độ Vừa học vừa chụp
+        if (!isTyping && isLiveCaptureActive && e.code === 'Space') {
+          e.preventDefault();
+          snapFromLiveStream();
+          return;
+        }
+
         if (!isTyping && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
           if (lastPastedId && screenshots.some(s => s.id === lastPastedId)) {
             e.preventDefault();
@@ -1817,6 +1885,146 @@ function jsonResponse(obj) {
       }
     }
 
+    // LIVE STUDY CAPTURE (CHỌN MÀN HÌNH 1 LẦN -> BẤM SPACE LÀ CHỤP)
+    async function toggleLiveCapture() {
+      if (isLiveCaptureActive) {
+        stopLiveCapture();
+      } else {
+        await startLiveCapture();
+      }
+    }
+
+    async function startLiveCapture() {
+      if (!isAppReady()) {
+        openDriveConfigModal(false);
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        showToast('Trình duyệt không hỗ trợ chụp màn hình liên tục.', 'error');
+        return;
+      }
+      try {
+        liveStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: 'never' },
+          audio: false,
+        });
+
+        liveVideoEl = document.createElement('video');
+        liveVideoEl.srcObject = liveStream;
+        liveVideoEl.muted = true;
+        await liveVideoEl.play();
+
+        isLiveCaptureActive = true;
+        updateLiveCaptureUI();
+
+        liveStream.getVideoTracks()[0].onended = () => stopLiveCapture();
+
+        showToast('Đã bật! Bấm phím Space để chụp nhanh vào mục đang chọn.', 'success', { duration: 4000 });
+      } catch (err) {
+        showToast('Đã hủy chọn màn hình học.', 'info');
+      }
+    }
+
+    function stopLiveCapture() {
+      if (liveStream) {
+        liveStream.getTracks().forEach(t => t.stop());
+        liveStream = null;
+      }
+      liveVideoEl = null;
+      isLiveCaptureActive = false;
+      if (pipWindow && !pipWindow.closed) {
+        pipWindow.close();
+        pipWindow = null;
+      }
+      updateLiveCaptureUI();
+      showToast('Đã tắt chế độ vừa học vừa chụp.', 'info');
+    }
+
+    function updateLiveCaptureUI() {
+      const btn = document.getElementById('btn-live-capture');
+      const txt = document.getElementById('btn-live-capture-text');
+      const bar = document.getElementById('live-capture-bar');
+      if (!btn || !bar) return;
+
+      if (isLiveCaptureActive) {
+        btn.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-700 text-white shadow-sm transition-colors';
+        if (txt) txt.textContent = 'Đang chụp (Dừng)';
+        bar.classList.remove('hidden');
+      } else {
+        btn.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors';
+        if (txt) txt.textContent = 'Vừa học vừa chụp (Space)';
+        bar.classList.add('hidden');
+      }
+      lucide.createIcons();
+    }
+
+    async function snapFromLiveStream() {
+      if (!isLiveCaptureActive || !liveVideoEl || liveVideoEl.videoWidth === 0) return;
+
+      const now = Date.now();
+      if (now - lastSnapTime < 350) return;
+      lastSnapTime = now;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = liveVideoEl.videoWidth;
+      canvas.height = liveVideoEl.videoHeight;
+      canvas.getContext('2d').drawImage(liveVideoEl, 0, 0, canvas.width, canvas.height);
+
+      const dataUrl = canvas.toDataURL('image/webp', 0.9);
+      await saveNewScreenshot(dataUrl, '');
+    }
+
+    async function openLivePiP() {
+      if (!isLiveCaptureActive) return;
+      if (!('documentPictureInPicture' in window)) {
+        showToast('Trình duyệt chưa hỗ trợ Thanh nổi. Bạn có thể chia đôi màn hình và bấm Space!', 'info');
+        return;
+      }
+      try {
+        pipWindow = await window.documentPictureInPicture.requestWindow({
+          width: 300,
+          height: 110,
+        });
+
+        const dest = resolveSaveDestination();
+        const sub = subjects.find(s => s.id === dest.subjectId);
+        const les = lessons.find(l => l.id === dest.lessonId);
+
+        pipWindow.document.body.style.cssText = 'margin:0;padding:12px;font-family:Inter,system-ui,sans-serif;background:#0f172a;color:#fff;display:flex;flex-direction:column;gap:8px;justify-content:center;height:100vh;box-sizing:border-box;';
+        pipWindow.document.body.innerHTML = `
+          <div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            Lưu vào: <strong style="color:#e2e8f0;">${escapeHtml(sub?.name || '')} › ${escapeHtml(les?.name || '')}</strong>
+          </div>
+          <button id="pip-snap-btn" style="padding:10px 14px;border:none;border-radius:10px;background:#4f46e5;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">
+            📸 Chụp ngay (Space)
+          </button>
+        `;
+
+        const snapBtn = pipWindow.document.getElementById('pip-snap-btn');
+        const triggerSnap = async () => {
+          snapBtn.textContent = '✅ Đã chụp!';
+          snapBtn.style.background = '#10b981';
+          await snapFromLiveStream();
+          setTimeout(() => {
+            if (snapBtn) {
+              snapBtn.textContent = '📸 Chụp ngay (Space)';
+              snapBtn.style.background = '#4f46e5';
+            }
+          }, 500);
+        };
+
+        snapBtn.addEventListener('click', triggerSnap);
+        pipWindow.addEventListener('keydown', (e) => {
+          if (e.code === 'Space') {
+            e.preventDefault();
+            triggerSnap();
+          }
+        });
+      } catch (err) {
+        showToast('Không thể mở thanh nổi: ' + err.message, 'error');
+      }
+    }
+
     async function saveNewScreenshot(dataUrl, customTitle = '', customNote = '', overrideDest = null) {
       if (!isAppReady()) {
         openDriveConfigModal(false);
@@ -1873,7 +2081,6 @@ function jsonResponse(obj) {
       });
 
       enqueueDriveSync(async () => {
-        // Nếu người dùng đã bấm xóa ảnh trước khi kịp tải lên Drive thì bỏ qua luôn
         if (deletedItemIds.has(newItem.id)) return;
 
         const res = await callDriveApi({
@@ -1894,7 +2101,6 @@ function jsonResponse(obj) {
           target.uploading = false;
           renderMainView();
         } else if (deletedItemIds.has(newItem.id) && res.driveFileId) {
-          // Trường hợp ảnh bị xóa ngay trong lúc đang tải lên
           await callDriveApi({
             action: 'trashFiles',
             fileIds: [res.driveFileId],
