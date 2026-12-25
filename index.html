@@ -645,21 +645,24 @@
   </div>
 
   <!-- ================= LIVE CAPTURE FLOATING BAR ================= -->
-  <div id="live-capture-bar" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 dark:bg-slate-800 text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3">
-    <span class="flex items-center gap-2 text-xs font-semibold">
+  <div id="live-capture-bar" class="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 dark:bg-slate-800 text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-700 flex flex-wrap items-center justify-center gap-2.5 max-w-[95vw]">
+    <span class="flex items-center gap-1.5 text-xs font-semibold shrink-0">
       <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
-      Đang kết nối màn hình học
+      Lưu vào:
     </span>
-    <span class="text-slate-500">|</span>
-    <button onclick="snapFromLiveStream()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 transition-colors">
+    <select id="live-bar-subject" onchange="onLiveTargetSubjectChange(this.value); this.blur();" class="bg-slate-800 dark:bg-slate-900 border border-slate-600 rounded-lg px-2 py-1 text-xs font-medium text-white focus:outline-none focus:border-indigo-400 max-w-[130px]"></select>
+    <span class="text-slate-400 text-xs">›</span>
+    <select id="live-bar-lesson" onchange="onLiveTargetLessonChange(this.value); this.blur();" class="bg-slate-800 dark:bg-slate-900 border border-slate-600 rounded-lg px-2 py-1 text-xs font-medium text-white focus:outline-none focus:border-indigo-400 max-w-[160px]"></select>
+    <span class="text-slate-600 hidden sm:inline">|</span>
+    <button onclick="snapFromLiveStream()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 transition-colors shrink-0">
       <i data-lucide="camera" class="w-3.5 h-3.5"></i>
       Chụp ngay (Space)
     </button>
-    <button onclick="openLivePiP()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-700 hover:bg-slate-600 transition-colors" title="Mở thanh chụp luôn nổi trên màn hình bài giảng">
+    <button onclick="openLivePiP()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-700 hover:bg-slate-600 transition-colors shrink-0" title="Mở thanh chụp luôn nổi trên màn hình bài giảng">
       <i data-lucide="picture-in-picture-2" class="w-3.5 h-3.5"></i>
       Thanh nổi
     </button>
-    <button onclick="stopLiveCapture()" class="p-1.5 rounded-xl bg-red-500/20 hover:bg-red-600 text-red-300 hover:text-white transition-colors" title="Dừng chế độ vừa học vừa chụp">
+    <button onclick="stopLiveCapture()" class="p-1.5 rounded-xl bg-red-500/20 hover:bg-red-600 text-red-300 hover:text-white transition-colors shrink-0" title="Dừng chế độ vừa học vừa chụp">
       <i data-lucide="square" class="w-3.5 h-3.5"></i>
     </button>
   </div>
@@ -703,6 +706,7 @@
     const LS_DRIVE_FOLDER_ID = 'snapstudy_drive_folder_id';
     const LS_DRIVE_FOLDER_RAW = 'snapstudy_drive_folder_raw';
     const LS_LOCAL_DEMO_DATA = 'snapstudy_local_demo_v2';
+    const LS_LIVE_TARGET = 'snapstudy_live_target';
 
     let gasUrl = '';
     let driveFolderId = '';
@@ -720,6 +724,10 @@
 
     let quickTargetSubjectId = null;
     let quickTargetLessonId = null;
+
+    // Đích lưu riêng của chế độ Vừa học vừa chụp (giữ nguyên cho đến khi người dùng đổi)
+    let liveTargetSubjectId = null;
+    let liveTargetLessonId = null;
 
     let currentLightboxId = null;
     let currentZoom = 1;
@@ -1154,6 +1162,8 @@ function jsonResponse(obj) {
       updateDriveSidebarStatus();
       setSyncState('local', 'Dùng thử cục bộ');
       syncQuickTargetSelectors();
+      loadLiveTarget();
+      syncLiveTargetSelectors();
       renderSidebar();
       renderMainView();
       showToast('Đang dùng thử cục bộ. Bấm "Kết nối Drive" bất cứ lúc nào để lưu lên mây!', 'info');
@@ -1255,6 +1265,8 @@ function jsonResponse(obj) {
 
       updateDriveSidebarStatus();
       syncQuickTargetSelectors();
+      loadLiveTarget();
+      syncLiveTargetSelectors();
       renderSidebar();
       renderMainView();
       setSyncState('ok', 'Đã đồng bộ');
@@ -1505,6 +1517,7 @@ function jsonResponse(obj) {
 
       closeSubjectModal();
       syncQuickTargetSelectors();
+      syncLiveTargetSelectors();
       renderSidebar();
       renderMainView();
       saveMetaToDrive();
@@ -1534,6 +1547,7 @@ function jsonResponse(obj) {
             activeView = { type: 'all', id: null };
           }
           syncQuickTargetSelectors();
+          syncLiveTargetSelectors();
           renderSidebar();
           renderMainView();
           showToast(`Đã xóa môn "${sub.name}" trên web & Drive`, 'info');
@@ -1622,6 +1636,7 @@ function jsonResponse(obj) {
 
       closeLessonModal();
       syncQuickTargetSelectors();
+      syncLiveTargetSelectors();
       renderSidebar();
       renderMainView();
       saveMetaToDrive();
@@ -1647,6 +1662,7 @@ function jsonResponse(obj) {
             activeView = { type: 'subject', id: les.subjectId };
           }
           syncQuickTargetSelectors();
+          syncLiveTargetSelectors();
           renderSidebar();
           renderMainView();
           showToast(`Đã xóa bài "${les.name}" trên web & Drive`, 'info');
@@ -1733,6 +1749,109 @@ function jsonResponse(obj) {
       const autoLesson = ensureDefaultLessonForSubject(subId);
       quickTargetLessonId = autoLesson.id;
       syncQuickTargetSelectors();
+      return { subjectId: subId, lessonId: autoLesson.id };
+    }
+
+    // ---- Đích lưu cố định của Thanh nổi (giữ nguyên đến khi thay đổi) ----
+    function loadLiveTarget() {
+      try {
+        const raw = localStorage.getItem(LS_LIVE_TARGET);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.subjectId && subjects.some(s => s.id === parsed.subjectId)) {
+            liveTargetSubjectId = parsed.subjectId;
+            if (parsed.lessonId === '__AUTO_TODAY__' || lessons.some(l => l.id === parsed.lessonId && l.subjectId === parsed.subjectId)) {
+              liveTargetLessonId = parsed.lessonId;
+              return;
+            }
+          }
+        }
+      } catch (err) {}
+
+      if (subjects.length > 0) {
+        liveTargetSubjectId = quickTargetSubjectId || subjects[0].id;
+        const subLessons = getLessonsBySubject(liveTargetSubjectId);
+        liveTargetLessonId = subLessons.length > 0 ? subLessons[subLessons.length - 1].id : '__AUTO_TODAY__';
+      }
+    }
+
+    function saveLiveTarget() {
+      try {
+        localStorage.setItem(LS_LIVE_TARGET, JSON.stringify({
+          subjectId: liveTargetSubjectId,
+          lessonId: liveTargetLessonId,
+        }));
+      } catch (err) {}
+    }
+
+    function syncLiveTargetSelectors() {
+      if (subjects.length === 0) return;
+
+      if (!subjects.some(s => s.id === liveTargetSubjectId)) {
+        liveTargetSubjectId = subjects[0].id;
+      }
+
+      const subLessons = getLessonsBySubject(liveTargetSubjectId);
+      if (liveTargetLessonId !== '__AUTO_TODAY__' && !subLessons.some(l => l.id === liveTargetLessonId)) {
+        liveTargetLessonId = subLessons.length > 0 ? subLessons[subLessons.length - 1].id : '__AUTO_TODAY__';
+      }
+
+      const subOptions = subjects.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      const lesOptions = subLessons.map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join('') +
+        `<option value="__AUTO_TODAY__">+ Bài học hôm nay</option>`;
+
+      // Cập nhật trên thanh nổi dưới trang chính
+      const barSub = document.getElementById('live-bar-subject');
+      const barLes = document.getElementById('live-bar-lesson');
+      if (barSub && barLes) {
+        barSub.innerHTML = subOptions;
+        barSub.value = liveTargetSubjectId;
+        barLes.innerHTML = lesOptions;
+        barLes.value = liveTargetLessonId;
+      }
+
+      // Cập nhật đồng bộ trên cửa sổ Thanh nổi Always-on-top (PiP) nếu đang mở
+      if (pipWindow && !pipWindow.closed) {
+        const pipSub = pipWindow.document.getElementById('pip-subject');
+        const pipLes = pipWindow.document.getElementById('pip-lesson');
+        if (pipSub && pipLes) {
+          pipSub.innerHTML = subOptions;
+          pipSub.value = liveTargetSubjectId;
+          pipLes.innerHTML = lesOptions;
+          pipLes.value = liveTargetLessonId;
+        }
+      }
+    }
+
+    function onLiveTargetSubjectChange(newSubId) {
+      liveTargetSubjectId = newSubId;
+      const subLessons = getLessonsBySubject(newSubId);
+      liveTargetLessonId = subLessons.length > 0 ? subLessons[subLessons.length - 1].id : '__AUTO_TODAY__';
+      saveLiveTarget();
+      syncLiveTargetSelectors();
+    }
+
+    function onLiveTargetLessonChange(newLesId) {
+      liveTargetLessonId = newLesId;
+      saveLiveTarget();
+      syncLiveTargetSelectors();
+    }
+
+    function resolveLiveSaveDestination() {
+      if (!subjects.some(s => s.id === liveTargetSubjectId)) {
+        liveTargetSubjectId = subjects[0].id;
+      }
+      const subId = liveTargetSubjectId;
+
+      if (liveTargetLessonId && liveTargetLessonId !== '__AUTO_TODAY__' && lessons.some(l => l.id === liveTargetLessonId && l.subjectId === subId)) {
+        return { subjectId: subId, lessonId: liveTargetLessonId };
+      }
+
+      const autoLesson = ensureDefaultLessonForSubject(subId);
+      liveTargetLessonId = autoLesson.id;
+      saveLiveTarget();
+      syncLiveTargetSelectors();
+      renderSidebar();
       return { subjectId: subId, lessonId: autoLesson.id };
     }
 
@@ -1915,11 +2034,13 @@ function jsonResponse(obj) {
         await liveVideoEl.play();
 
         isLiveCaptureActive = true;
+        loadLiveTarget();
+        syncLiveTargetSelectors();
         updateLiveCaptureUI();
 
         liveStream.getVideoTracks()[0].onended = () => stopLiveCapture();
 
-        showToast('Đã bật! Bấm phím Space để chụp nhanh vào mục đang chọn.', 'success', { duration: 4000 });
+        showToast('Đã bật! Chọn nơi lưu trên thanh nổi rồi bấm Space để chụp liên tục.', 'success', { duration: 4000 });
       } catch (err) {
         showToast('Đã hủy chọn màn hình học.', 'info');
       }
@@ -1971,7 +2092,8 @@ function jsonResponse(obj) {
       canvas.getContext('2d').drawImage(liveVideoEl, 0, 0, canvas.width, canvas.height);
 
       const dataUrl = canvas.toDataURL('image/webp', 0.9);
-      await saveNewScreenshot(dataUrl, '');
+      const dest = resolveLiveSaveDestination();
+      await saveNewScreenshot(dataUrl, '', '', dest);
     }
 
     async function openLivePiP() {
@@ -1982,31 +2104,47 @@ function jsonResponse(obj) {
       }
       try {
         pipWindow = await window.documentPictureInPicture.requestWindow({
-          width: 300,
-          height: 110,
+          width: 340,
+          height: 150,
         });
-
-        const dest = resolveSaveDestination();
-        const sub = subjects.find(s => s.id === dest.subjectId);
-        const les = lessons.find(l => l.id === dest.lessonId);
 
         pipWindow.document.body.style.cssText = 'margin:0;padding:12px;font-family:Inter,system-ui,sans-serif;background:#0f172a;color:#fff;display:flex;flex-direction:column;gap:8px;justify-content:center;height:100vh;box-sizing:border-box;';
         pipWindow.document.body.innerHTML = `
-          <div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            Lưu vào: <strong style="color:#e2e8f0;">${escapeHtml(sub?.name || '')} › ${escapeHtml(les?.name || '')}</strong>
+          <div style="font-size:11px;color:#94a3b8;font-weight:600;display:flex;align-items:center;justify-content:space-between;">
+            <span>🔒 Lưu cố định vào:</span>
+            <span style="color:#34d399;font-size:10px;">Giữ nguyên đến khi đổi</span>
           </div>
-          <button id="pip-snap-btn" style="padding:10px 14px;border:none;border-radius:10px;background:#4f46e5;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">
+          <div style="display:flex;gap:6px;">
+            <select id="pip-subject" style="flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:12px;outline:none;"></select>
+            <select id="pip-lesson" style="flex:1.3;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:12px;outline:none;"></select>
+          </div>
+          <button id="pip-snap-btn" style="padding:10px 14px;border:none;border-radius:10px;background:#4f46e5;color:#fff;font-weight:700;font-size:13px;cursor:pointer;transition:background 0.15s;">
             📸 Chụp ngay (Space)
           </button>
         `;
 
+        syncLiveTargetSelectors();
+
+        const pipSub = pipWindow.document.getElementById('pip-subject');
+        const pipLes = pipWindow.document.getElementById('pip-lesson');
         const snapBtn = pipWindow.document.getElementById('pip-snap-btn');
+
+        pipSub.addEventListener('change', (e) => {
+          onLiveTargetSubjectChange(e.target.value);
+          e.target.blur();
+        });
+
+        pipLes.addEventListener('change', (e) => {
+          onLiveTargetLessonChange(e.target.value);
+          e.target.blur();
+        });
+
         const triggerSnap = async () => {
-          snapBtn.textContent = '✅ Đã chụp!';
+          snapBtn.textContent = '✅ Đã chụp & lưu!';
           snapBtn.style.background = '#10b981';
           await snapFromLiveStream();
           setTimeout(() => {
-            if (snapBtn) {
+            if (snapBtn && pipWindow && !pipWindow.closed) {
               snapBtn.textContent = '📸 Chụp ngay (Space)';
               snapBtn.style.background = '#4f46e5';
             }
@@ -2064,7 +2202,7 @@ function jsonResponse(obj) {
 
       if (isLocalDemoMode) {
         saveLocalDemoData();
-        showToast(`Đã lưu Ảnh #${nextOrderNum} vào "${les?.name || 'Bài học'}"`, 'success', {
+        showToast(`Đã lưu Ảnh #${nextOrderNum} vào "${sub?.name || ''} › ${les?.name || 'Bài học'}"`, 'success', {
           duration: 6000,
           actionLabel: 'Xóa ảnh vừa dán',
           actionClass: 'bg-red-500 hover:bg-red-600 text-white',
@@ -2073,7 +2211,7 @@ function jsonResponse(obj) {
         return;
       }
 
-      showToast(`Đang tải Ảnh #${nextOrderNum} lên Drive...`, 'info', {
+      showToast(`Đang tải Ảnh #${nextOrderNum} vào "${sub?.name || ''} › ${les?.name || ''}"...`, 'info', {
         duration: 5000,
         actionLabel: 'Xóa ảnh vừa dán',
         actionClass: 'bg-red-500 hover:bg-red-600 text-white',
@@ -2686,6 +2824,7 @@ function jsonResponse(obj) {
           lessons = Array.isArray(data.lessons) ? data.lessons : [];
           screenshots = data.screenshots;
           syncQuickTargetSelectors();
+          syncLiveTargetSelectors();
           renderSidebar();
           renderMainView();
           await saveMetaToDrive();
